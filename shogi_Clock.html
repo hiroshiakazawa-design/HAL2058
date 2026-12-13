@@ -3,13 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>将棋対局時計（5方式・4音声タイプ対応）</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@600;700;900&display=swap" rel="stylesheet">
+    <title>将棋対局時計（完全オフライン・自由設定・男女アナウンサー音声）</title>
     <style>
-        /* 基本設定と誤操作防止（テキスト選択・ダブルタップ拡大防止） */
+        /* ==========================================
+           完全オフライン・横長最適化スタイル
+           ========================================== */
         * {
             box-sizing: border-box;
             user-select: none;
@@ -23,10 +21,14 @@
             padding: 0;
             width: 100%;
             height: 100%;
-            font-family: 'Noto Sans JP', sans-serif;
-            background-color: #2b2e33; /* 落ち着いたニュートラルダークグレー */
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", "Noto Sans JP", sans-serif;
+            background-color: #2b2e33;
             color: #f3f4f6;
+            overflow: hidden;
         }
+
+        .hidden { display: none !important; }
+        .invisible-keep-space { visibility: hidden !important; }
 
         /* 待機側パネル（落ち着いたダークグレー） */
         .panel-inactive {
@@ -54,18 +56,11 @@
             text-shadow: 0 0 16px rgba(255, 82, 82, 0.28);
         }
 
-        /* 数字の等幅表示（カウントダウン時の横揺れ防止） */
-        .tabular-nums {
-            font-variant-numeric: tabular-nums;
-        }
-
-        /* パネル押下時のフィードバック */
         .panel-pressed {
             transform: scale(0.985);
             filter: brightness(0.94);
         }
 
-        /* 案内カードの緩やかな脈動 */
         @keyframes pulseSoft {
             0%, 100% { transform: scale(1); }
             50% { transform: scale(1.015); }
@@ -74,181 +69,520 @@
             animation: pulseSoft 2.2s infinite ease-in-out;
         }
 
-        /* 設定画面のスクロールバー調整 */
-        .setup-scroll::-webkit-scrollbar {
-            width: 6px;
+        /* ==========================================
+           1. 設定画面レイアウト（横長コンパクト2列設計）
+           ========================================== */
+        #setup-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            background-color: rgba(31, 34, 38, 0.97);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 12px;
+            overflow-y: auto;
         }
-        .setup-scroll::-webkit-scrollbar-thumb {
-            background-color: #6b7280;
+
+        .setup-card {
+            width: 100%;
+            max-width: 900px;
+            background-color: #2b2e33;
+            border: 1px solid #4b5563;
+            border-radius: 14px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.55);
+            padding: 12px 16px;
+            margin: auto;
+        }
+
+        .setup-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #4b5563;
+        }
+
+        .setup-title {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: #f3f4f6;
+            letter-spacing: 0.04em;
+        }
+
+        .rule-preview-badge {
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 12px;
             border-radius: 9999px;
+            background-color: #1f2226;
+            color: #f9fafb;
+            border: 1px solid #6b7280;
         }
+
+        .section-box {
+            background-color: #222529;
+            border: 1px solid #4b5563;
+            border-radius: 10px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+        }
+
+        .section-label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #d1d5db;
+            margin-bottom: 6px;
+        }
+
+        /* グリッド配置 */
+        .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+        .two-col-row { display: grid; grid-template-columns: 1fr 1.15fr; gap: 8px; }
+
+        @media (max-width: 680px) {
+            .grid-6 { grid-template-columns: repeat(3, 1fr); }
+            .two-col-row { grid-template-columns: 1fr; }
+        }
+
+        /* 選択ボタンスタイル */
+        .opt-btn {
+            padding: 7px 4px;
+            border-radius: 8px;
+            border: 2px solid #4b5563;
+            background-color: #383c42;
+            color: #e5e7eb;
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.1s;
+            white-space: nowrap;
+        }
+        .opt-btn:active { transform: scale(0.96); }
+        .opt-btn.selected {
+            border-color: #f3f4f6;
+            background-color: #f3f4f6;
+            color: #111827;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+        }
+
+        .voice-btn { padding: 6px 4px; }
+        .voice-title { font-size: 0.8rem; font-weight: 900; }
+        .voice-desc { font-size: 0.65rem; opacity: 0.75; }
+
+        .voice-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .voice-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .voice-select {
+            background-color: #2b2e33;
+            color: #d1d5db;
+            font-size: 0.72rem;
+            border-radius: 6px;
+            padding: 3px 6px;
+            border: 1px solid #4b5563;
+            max-width: 130px;
+        }
+
+        .btn-small {
+            padding: 4px 10px;
+            border-radius: 6px;
+            background-color: #4b5563;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-small:disabled { opacity: 0.4; }
+
+        .error-msg {
+            color: #f87171;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+
+        .btn-primary-large {
+            width: 100%;
+            padding: 11px;
+            border-radius: 12px;
+            background-color: #f3f4f6;
+            color: #111827;
+            font-size: 1.05rem;
+            font-weight: 900;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 8px 15px -3px rgba(0, 0, 0, 0.4);
+            letter-spacing: 0.06em;
+        }
+        .btn-primary-large:disabled {
+            background-color: #4b5563;
+            color: #9ca3af;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .btn-primary-large:not(:disabled):active { transform: scale(0.98); }
+
+        /* ==========================================
+           2. 対局時計メイン画面レイアウト
+           ========================================== */
+        .top-bar {
+            position: fixed;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background-color: rgba(31, 34, 38, 0.92);
+            padding: 5px 12px;
+            border-radius: 9999px;
+            border: 1px solid #4b5563;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+
+        .rule-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #d1d5db;
+            padding-right: 8px;
+            border-right: 1px solid #4b5563;
+            white-space: nowrap;
+        }
+        @media (max-width: 600px) {
+            .rule-badge { display: none; }
+        }
+
+        .bar-btn {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #f3f4f6;
+            background-color: #383c42;
+            border: 1px solid #4b5563;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .bar-btn:disabled { opacity: 0.4; }
+        .bar-btn:active { transform: scale(0.95); }
+        .bar-btn-exit {
+            background-color: #4b2323;
+            border-color: #7f1d1d;
+            color: #fecaca;
+        }
+
+        .clock-main {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .player-panel {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            cursor: pointer;
+            overflow: hidden;
+            text-align: center;
+        }
+        #panel-left { border-right: 2px solid #1f2226; }
+        #panel-right { border-left: 2px solid #1f2226; }
+
+        .role-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .role-badge {
+            padding: 4px 18px;
+            border-radius: 9999px;
+            font-size: clamp(1rem, 2.5vw, 1.8rem);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            background-color: rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(128, 128, 128, 0.3);
+        }
+
+        .moves-badge {
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: clamp(0.75rem, 1.5vw, 1rem);
+            font-weight: 700;
+            background-color: rgba(0, 0, 0, 0.1);
+            opacity: 0.85;
+        }
+
+        .subinfo-row {
+            min-height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.8rem, 1.8vw, 1.15rem);
+            font-weight: 700;
+            opacity: 0.9;
+        }
+
+        .subinfo-pill {
+            padding: 3px 12px;
+            border-radius: 9999px;
+            background-color: #374151;
+            color: #ffffff;
+        }
+        .subinfo-box {
+            padding: 3px 10px;
+            border-radius: 6px;
+            background-color: rgba(0, 0, 0, 0.15);
+        }
+
+        .time-display {
+            font-variant-numeric: tabular-nums;
+            font-weight: 900;
+            line-height: 1.05;
+            margin: 8px 0 12px 0;
+            font-size: clamp(2.1rem, 7.2vw, 5.5rem);
+            white-space: nowrap;
+            transition: color 0.15s ease;
+        }
+
+        .status-row {
+            height: 2.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.85rem, 1.8vw, 1.25rem);
+            font-weight: 700;
+        }
+
+        .status-turn {
+            padding: 5px 16px;
+            border-radius: 9999px;
+            background-color: #1f2937;
+            color: #ffffff;
+        }
+        .status-paused {
+            padding: 4px 14px;
+            border-radius: 9999px;
+            background-color: #374151;
+            color: #ffffff;
+        }
+        .status-timeout {
+            padding: 5px 16px;
+            border-radius: 9999px;
+            background-color: #dc2626;
+            color: #ffffff;
+            font-weight: 900;
+        }
+
+        /* ==========================================
+           3. オーバーレイ ＆ 確認・終了ダイアログ
+           ========================================== */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            padding: 16px;
+        }
+
+        .overlay-box {
+            background-color: rgba(31, 34, 38, 0.94);
+            color: #f3f4f6;
+            border: 2px solid #9ca3af;
+            border-radius: 16px;
+            padding: 20px 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+            text-align: center;
+            max-width: 520px;
+            width: 100%;
+        }
+
+        #overlay-title {
+            margin: 0;
+            font-size: clamp(1.2rem, 3vw, 1.85rem);
+            font-weight: 900;
+            line-height: 1.35;
+        }
+
+        #overlay-sub {
+            margin: 8px 0 0 0;
+            font-size: clamp(0.85rem, 2vw, 1.1rem);
+            color: #d1d5db;
+            font-weight: 700;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background-color: rgba(0, 0, 0, 0.78);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .confirm-box {
+            background-color: #2b2e33;
+            color: #f3f4f6;
+            border: 2px solid #6b7280;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .confirm-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .btn-cancel, .btn-danger, .btn-reopen {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            border: none;
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .btn-cancel { background-color: #4b5563; }
+        .btn-danger { background-color: #dc2626; }
+        .btn-reopen { background-color: #374151; border: 1px solid #6b7280; margin-top: 16px; width: 100%; }
     </style>
 </head>
-<body class="relative w-full h-full overflow-hidden">
+<body>
 
     <!-- ==========================================
-         1. 対局設定画面（ステップ1：方式・時間・音声選択）
+         1. 対局設定画面（4要素自由組み合わせ・横長最適化）
          ========================================== -->
-    <div id="setup-screen" class="fixed inset-0 z-30 bg-[#1f2226]/95 flex items-center justify-center p-2 sm:p-4 overflow-y-auto setup-scroll">
-        <div class="w-full max-w-3xl bg-[#2b2e33] border border-gray-600 rounded-2xl shadow-2xl p-4 sm:p-6 my-auto">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-gray-600">
-                <div>
-                    <h1 class="text-lg sm:text-2xl font-black text-gray-100 tracking-wide">将棋 対局時計 設定</h1>
-                    <p class="text-xs sm:text-sm text-gray-400">対局方式・時間・音声タイプを選んでください</p>
-                </div>
-                <span class="text-xs font-bold px-3 py-1 rounded-full bg-[#383c42] text-gray-300 border border-gray-600">
-                    将棋盤の横に置いて使用
-                </span>
+    <div id="setup-screen">
+        <div class="setup-card">
+            <div class="setup-header">
+                <h1 class="setup-title">将棋 対局時計 設定</h1>
+                <span id="rule-preview-badge" class="rule-preview-badge">持ち時間 30分</span>
             </div>
 
-            <!-- ① 5つの対局方式選択 -->
-            <div class="mb-4">
-                <label class="block text-xs sm:text-sm font-bold text-gray-300 mb-2">① 対局方式を選択</label>
-                <div id="mode-buttons" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    <button type="button" data-mode="sudden" class="mode-btn p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-100 bg-gray-100 text-gray-900 font-bold">
-                        <div class="text-xs opacity-75">方式1</div>
-                        <div class="text-sm sm:text-base font-black">切れ負け</div>
-                    </button>
-                    <button type="button" data-mode="byoyomi" class="mode-btn p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-xs opacity-75">方式2</div>
-                        <div class="text-sm sm:text-base font-black">秒読み</div>
-                    </button>
-                    <button type="button" data-mode="nhk" class="mode-btn p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-xs opacity-75">方式3</div>
-                        <div class="text-sm sm:text-base font-black">NHK方式</div>
-                    </button>
-                    <button type="button" data-mode="per_move" class="mode-btn p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-xs opacity-75">方式4</div>
-                        <div class="text-sm sm:text-base font-black">1手ごと</div>
-                    </button>
-                    <button type="button" data-mode="fischer" class="mode-btn col-span-2 sm:col-span-1 p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-xs opacity-75">方式5</div>
-                        <div class="text-sm sm:text-base font-black">自動加算</div>
-                    </button>
+            <!-- ① 持ち時間（横6ボタン） -->
+            <div class="section-box">
+                <label class="section-label">① 持ち時間</label>
+                <div class="grid-6">
+                    <button type="button" data-val="60" class="opt-btn main-min-btn">1時間</button>
+                    <button type="button" data-val="30" class="opt-btn main-min-btn selected">30分</button>
+                    <button type="button" data-val="20" class="opt-btn main-min-btn">20分</button>
+                    <button type="button" data-val="10" class="opt-btn main-min-btn">10分</button>
+                    <button type="button" data-val="3" class="opt-btn main-min-btn">3分</button>
+                    <button type="button" data-val="0" class="opt-btn main-min-btn">なし</button>
                 </div>
             </div>
 
-            <!-- ② 方式ごとの時間設定エリア -->
-            <div class="mb-4 bg-[#222529] border border-gray-600 rounded-xl p-3 sm:p-4">
-                <label class="block text-xs sm:text-sm font-bold text-gray-300 mb-2">② 時間設定</label>
-
-                <!-- 方式1：切れ負け（30分・20分・10分・3分） -->
-                <div id="opt-sudden" class="mode-option">
-                    <div class="grid grid-cols-4 gap-2">
-                        <button type="button" data-val="30" class="sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900">30分</button>
-                        <button type="button" data-val="20" class="sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">20分</button>
-                        <button type="button" data-val="10" class="sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">10分</button>
-                        <button type="button" data-val="3" class="sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">3分</button>
-                    </div>
-                    <p class="mt-2 text-xs text-gray-400">持ち時間を使い切ると時間切れ負けになります。</p>
-                </div>
-
-                <!-- 方式2：秒読み（持ち時間 30分・20分・10分・5分・0分 ＋ 秒読み 1分・30秒） -->
-                <div id="opt-byoyomi" class="mode-option hidden space-y-3">
-                    <div>
-                        <span class="block text-xs text-gray-400 mb-1.5">持ち時間（0分＝最初から秒読み）</span>
-                        <div class="grid grid-cols-5 gap-1.5">
-                            <button type="button" data-val="30" class="byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">30分</button>
-                            <button type="button" data-val="20" class="byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">20分</button>
-                            <button type="button" data-val="10" class="byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900">10分</button>
-                            <button type="button" data-val="5" class="byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">5分</button>
-                            <button type="button" data-val="0" class="byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">0分</button>
-                        </div>
-                    </div>
-                    <div>
-                        <span class="block text-xs text-gray-400 mb-1.5">秒読み時間（1手ごと）</span>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" data-val="60" class="byo-sec-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">1分（60秒）</button>
-                            <button type="button" data-val="30" class="byo-sec-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900">30秒</button>
-                        </div>
+            <!-- ② 考慮時間 ＆ ③ 秒読み（横並び2列） -->
+            <div class="two-col-row">
+                <div class="section-box">
+                    <label class="section-label">② 考慮時間</label>
+                    <div class="grid-2">
+                        <button type="button" data-val="10" class="opt-btn consider-btn">1分を10回</button>
+                        <button type="button" data-val="0" class="opt-btn consider-btn selected">なし</button>
                     </div>
                 </div>
 
-                <!-- 方式3：NHK方式（持ち時間 10分・5分・3分・0分 ＋ 考慮1分×10回 ＋ 秒読み30秒） -->
-                <div id="opt-nhk" class="mode-option hidden space-y-2.5">
-                    <div>
-                        <span class="block text-xs text-gray-400 mb-1.5">初期持ち時間</span>
-                        <div class="grid grid-cols-4 gap-2">
-                            <button type="button" data-val="10" class="nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900">10分</button>
-                            <button type="button" data-val="5" class="nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">5分</button>
-                            <button type="button" data-val="3" class="nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">3分</button>
-                            <button type="button" data-val="0" class="nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">0分</button>
-                        </div>
-                    </div>
-                    <p class="text-xs text-gray-300 bg-[#2b2e33] px-3 py-2 rounded-lg border border-gray-600">
-                        持ち時間終了後：<span class="font-bold text-white">考慮時間 1分×10回</span> → 使い切り後は <span class="font-bold text-white">1手30秒秒読み</span>
-                    </p>
-                </div>
-
-                <!-- 方式4：すべての指し手が制限時間以内（1分・30秒・10秒） -->
-                <div id="opt-per_move" class="mode-option hidden">
-                    <span class="block text-xs text-gray-400 mb-1.5">1手あたりの制限時間（指すたびにリセット）</span>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" data-val="60" class="per-move-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900">1分</button>
-                        <button type="button" data-val="30" class="per-move-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">30秒</button>
-                        <button type="button" data-val="10" class="per-move-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">10秒</button>
-                    </div>
-                    <p class="mt-2 text-xs text-gray-400">持ち時間はなく、すべての指し手を上記の時間以内に指します。</p>
-                </div>
-
-                <!-- 方式5：フィッシャー方式（持ち時間 10分・5分・2分・1分 ＋ 1手ごと 10秒・5秒加算） -->
-                <div id="opt-fischer" class="mode-option hidden space-y-3">
-                    <div>
-                        <span class="block text-xs text-gray-400 mb-1.5">初期持ち時間</span>
-                        <div class="grid grid-cols-4 gap-2">
-                            <button type="button" data-val="10" class="fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">10分</button>
-                            <button type="button" data-val="5" class="fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900">5分</button>
-                            <button type="button" data-val="2" class="fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">2分</button>
-                            <button type="button" data-val="1" class="fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200">1分</button>
-                        </div>
-                    </div>
-                    <div>
-                        <span class="block text-xs text-gray-400 mb-1.5">1手指すごとの自動加算時間</span>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" data-val="10" class="fischer-inc-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900">+10秒加算</button>
-                            <button type="button" data-val="5" class="fischer-inc-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200">+5秒加算</button>
-                        </div>
+                <div class="section-box">
+                    <label class="section-label">③ 秒読み（1手ごと）</label>
+                    <div class="grid-3">
+                        <button type="button" data-val="60" class="opt-btn byoyomi-btn">1分</button>
+                        <button type="button" data-val="30" class="opt-btn byoyomi-btn">30秒</button>
+                        <button type="button" data-val="0" class="opt-btn byoyomi-btn selected">なし</button>
                     </div>
                 </div>
             </div>
 
-            <!-- ③ 音声案内設定（元気な女性・落ち着いた女性・男性・なし） -->
-            <div class="mb-5 bg-[#222529] border border-gray-600 rounded-xl p-3 sm:p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <label class="text-xs sm:text-sm font-bold text-gray-300">③ 音声案内（読み上げ）</label>
-                    <div class="flex items-center gap-2">
-                        <select id="voice-device-select" title="端末の音声エンジンを個別に選ぶ場合" class="bg-[#2b2e33] text-gray-300 text-xs rounded-lg px-2 py-1 border border-gray-600 max-w-[140px] sm:max-w-[180px] focus:outline-none">
-                            <option value="">端末音声：自動選択</option>
-                        </select>
-                        <button id="btn-test-voice" type="button" class="px-3 py-1 rounded-lg bg-gray-600 hover:bg-gray-500 text-white text-xs font-bold active:scale-95 transition whitespace-nowrap">
-                            ♪ 試聴
+            <!-- ④ 自動加算 ＆ ⑤ 音声案内（横並び2列） -->
+            <div class="two-col-row">
+                <div class="section-box">
+                    <label class="section-label">④ 自動加算（フィッシャー）</label>
+                    <div class="grid-3">
+                        <button type="button" data-val="10" class="opt-btn inc-btn">1手ごと10秒</button>
+                        <button type="button" data-val="5" class="opt-btn inc-btn">1手ごと5秒</button>
+                        <button type="button" data-val="0" class="opt-btn inc-btn selected">なし</button>
+                    </div>
+                </div>
+
+                <div class="section-box">
+                    <div class="voice-header-row">
+                        <label class="section-label" style="margin-bottom:0;">⑤ 音声案内</label>
+                        <div class="voice-controls">
+                            <select id="voice-device-select" title="端末の音声エンジン" class="voice-select">
+                                <option value="">予備音声：自動</option>
+                            </select>
+                            <button id="btn-test-voice" type="button" class="btn-small">♪ 試聴</button>
+                        </div>
+                    </div>
+                    <div class="grid-4">
+                        <button type="button" data-profile="female_announcer" class="opt-btn voice-btn voice-prof-btn selected">
+                            <div class="voice-title">女性アナ</div>
+                            <div class="voice-desc">female</div>
+                        </button>
+                        <button type="button" data-profile="male_announcer" class="opt-btn voice-btn voice-prof-btn">
+                            <div class="voice-title">男性アナ</div>
+                            <div class="voice-desc">male</div>
+                        </button>
+                        <button type="button" data-profile="device_auto" class="opt-btn voice-btn voice-prof-btn">
+                            <div class="voice-title">標準音声</div>
+                            <div class="voice-desc">端末内蔵</div>
+                        </button>
+                        <button type="button" data-profile="none" class="opt-btn voice-btn voice-prof-btn">
+                            <div class="voice-title">なし</div>
+                            <div class="voice-desc">オフ</div>
                         </button>
                     </div>
                 </div>
-
-                <div id="voice-profile-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <button type="button" data-profile="female_energetic" class="voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-100 bg-gray-100 text-gray-900 font-bold">
-                        <div class="text-sm font-black">元気な女性</div>
-                        <div class="text-[11px] opacity-75">明るく少し早め</div>
-                    </button>
-                    <button type="button" data-profile="female_calm" class="voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-sm font-black">落ち着いた女性</div>
-                        <div class="text-[11px] opacity-75">アナウンサー風</div>
-                    </button>
-                    <button type="button" data-profile="male" class="voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-sm font-black">男性</div>
-                        <div class="text-[11px] opacity-75">低めで聞きやすい声</div>
-                    </button>
-                    <button type="button" data-profile="none" class="voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]">
-                        <div class="text-sm font-black">なし</div>
-                        <div class="text-[11px] opacity-75">読み上げオフ</div>
-                    </button>
-                </div>
             </div>
 
-            <!-- 次へ（先手設定画面へ進む） -->
-            <button id="btn-to-sente" type="button" class="w-full py-3.5 sm:py-4 rounded-2xl bg-gray-100 hover:bg-white text-gray-900 font-black text-lg sm:text-xl shadow-lg active:scale-98 transition tracking-wider">
-                次へ（先手の側を設定）
+            <div id="setup-error-msg" class="error-msg hidden">
+                ※持ち時間・考慮時間・秒読みのいずれか1つ以上を設定してください
+            </div>
+
+            <!-- 画面下の「対局開始」ボタン -->
+            <button id="btn-start-setup" type="button" class="btn-primary-large">
+                対局開始（先手選択へ進む）
             </button>
         </div>
     </div>
@@ -256,210 +590,159 @@
     <!-- ==========================================
          2. 対局時計メイン画面（左右2分割グレーデザイン）
          ========================================== -->
-    <!-- 上部中央コントロールバー（一時停止・リセット・設定に戻る） -->
-    <header class="fixed top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-2 bg-[#1f2226]/90 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-600 shadow-xl">
-        <span id="header-rule-badge" class="hidden md:inline-block text-xs font-bold text-gray-300 px-2 border-r border-gray-600">
-            30分切れ負け
-        </span>
-        <button id="btn-pause" type="button" disabled class="text-xs sm:text-sm font-bold text-gray-100 disabled:opacity-40 hover:bg-gray-700 px-2.5 sm:px-3 py-1 rounded-full bg-[#383c42] border border-gray-600 active:scale-95 transition whitespace-nowrap">
-            一時停止
-        </button>
-        <button id="btn-reset-turn" type="button" class="text-xs sm:text-sm font-bold text-gray-200 hover:bg-gray-700 px-2.5 sm:px-3 py-1 rounded-full bg-[#383c42] border border-gray-600 active:scale-95 transition whitespace-nowrap">
-            リセット
-        </button>
-        <button id="btn-back-setup" type="button" class="text-xs sm:text-sm font-bold text-gray-300 hover:bg-red-900/80 hover:text-white px-2.5 sm:px-3 py-1 rounded-full bg-[#383c42] border border-gray-600 active:scale-95 transition whitespace-nowrap">
-            設定変更
-        </button>
+    <header class="top-bar">
+        <span id="header-rule-badge" class="rule-badge">持ち時間 30分</span>
+        <button id="btn-fullscreen" type="button" class="bar-btn">全画面</button>
+        <button id="btn-pause" type="button" disabled class="bar-btn">一時停止</button>
+        <button id="btn-new-game" type="button" class="bar-btn">新規対局</button>
+        <button id="btn-exit-app" type="button" class="bar-btn bar-btn-exit">終了</button>
     </header>
 
-    <!-- 左右2分割メインパネル -->
-    <main class="w-full h-full grid grid-cols-2 divide-x-4 divide-[#1f2226]">
-        
+    <main class="clock-main">
         <!-- 左側プレイヤーパネル -->
-        <section id="panel-left" role="button" tabindex="0" aria-label="左側の対局時計"
-            class="panel-inactive relative w-full h-full flex flex-col items-center justify-center p-3 sm:p-6 cursor-pointer overflow-hidden">
-            <div class="w-full h-full flex flex-col items-center justify-center text-center">
-                <!-- 先手・後手ラベル ＆ 手数 -->
-                <div class="mb-2 sm:mb-3 flex items-center justify-center gap-2">
-                    <span id="role-left" class="px-4 sm:px-6 py-1 rounded-full text-base sm:text-2xl md:text-3xl font-black tracking-widest bg-black/15 border border-current/20">
-                        先手 ☗
-                    </span>
-                    <span id="moves-left" class="px-2.5 py-1 rounded-full text-xs sm:text-base font-bold bg-black/10 opacity-85">
-                        0手
-                    </span>
-                </div>
-
-                <!-- モード別サブ情報（秒読み・考慮時間回数・加算ルールなど） -->
-                <div id="subinfo-left" class="min-h-[1.75rem] sm:min-h-[2.25rem] flex items-center justify-center gap-1.5 text-xs sm:text-base md:text-lg font-bold opacity-90">
-                    持ち時間
-                </div>
-
-                <!-- メイン残り時間表示（〇分〇秒） -->
-                <div id="time-left" class="tabular-nums font-black tracking-tight leading-none my-2 sm:my-4 text-4xl sm:text-6xl md:text-7xl lg:text-8xl whitespace-nowrap transition-colors duration-150">
-                    30分00秒
-                </div>
-
-                <!-- 手番案内バッジ -->
-                <div id="status-left" class="mt-2 sm:mt-4 h-8 sm:h-10 flex items-center justify-center text-sm sm:text-xl font-bold">
-                    <span>待機中</span>
-                </div>
+        <section id="panel-left" role="button" tabindex="0" aria-label="左側の対局時計" class="player-panel panel-inactive">
+            <div class="role-row">
+                <span id="role-left" class="role-badge">先手 ☗</span>
+                <span id="moves-left" class="moves-badge">0手</span>
             </div>
+            <div id="subinfo-left" class="subinfo-row">持ち時間</div>
+            <div id="time-left" class="time-display">30分00秒</div>
+            <div id="status-left" class="status-row"><span>待機中</span></div>
         </section>
 
         <!-- 右側プレイヤーパネル -->
-        <section id="panel-right" role="button" tabindex="0" aria-label="右側の対局時計"
-            class="panel-inactive relative w-full h-full flex flex-col items-center justify-center p-3 sm:p-6 cursor-pointer overflow-hidden">
-            <div class="w-full h-full flex flex-col items-center justify-center text-center">
-                <!-- 先手・後手ラベル ＆ 手数 -->
-                <div class="mb-2 sm:mb-3 flex items-center justify-center gap-2">
-                    <span id="role-right" class="px-4 sm:px-6 py-1 rounded-full text-base sm:text-2xl md:text-3xl font-black tracking-widest bg-black/15 border border-current/20">
-                        後手 ☖
-                    </span>
-                    <span id="moves-right" class="px-2.5 py-1 rounded-full text-xs sm:text-base font-bold bg-black/10 opacity-85">
-                        0手
-                    </span>
-                </div>
-
-                <!-- モード別サブ情報（秒読み・考慮時間回数・加算ルールなど） -->
-                <div id="subinfo-right" class="min-h-[1.75rem] sm:min-h-[2.25rem] flex items-center justify-center gap-1.5 text-xs sm:text-base md:text-lg font-bold opacity-90">
-                    持ち時間
-                </div>
-
-                <!-- メイン残り時間表示（〇分〇秒） -->
-                <div id="time-right" class="tabular-nums font-black tracking-tight leading-none my-2 sm:my-4 text-4xl sm:text-6xl md:text-7xl lg:text-8xl whitespace-nowrap transition-colors duration-150">
-                    30分00秒
-                </div>
-
-                <!-- 手番案内バッジ -->
-                <div id="status-right" class="mt-2 sm:mt-4 h-8 sm:h-10 flex items-center justify-center text-sm sm:text-xl font-bold">
-                    <span>待機中</span>
-                </div>
+        <section id="panel-right" role="button" tabindex="0" aria-label="右側の対局時計" class="player-panel panel-inactive">
+            <div class="role-row">
+                <span id="role-right" class="role-badge">後手 ☖</span>
+                <span id="moves-right" class="moves-badge">0手</span>
             </div>
+            <div id="subinfo-right" class="subinfo-row">持ち時間</div>
+            <div id="time-right" class="time-display">30分00秒</div>
+            <div id="status-right" class="status-row"><span>待機中</span></div>
         </section>
-
     </main>
 
     <!-- 先手選択・開始待機・一時停止・時間切れオーバーレイ -->
-    <div id="overlay" class="hidden fixed inset-0 z-10 flex items-center justify-center pointer-events-none px-4">
-        <div class="animate-pulse-soft bg-[#1f2226]/92 text-gray-100 border-2 border-gray-400 rounded-2xl px-6 py-5 sm:px-10 sm:py-7 shadow-2xl text-center max-w-lg w-full">
-            <p id="overlay-title" class="text-xl sm:text-3xl font-black tracking-wide leading-snug">
-                先手の側をタッチしてください
-            </p>
-            <p id="overlay-sub" class="mt-2 sm:mt-3 text-sm sm:text-lg text-gray-300 font-bold">
-                左側または右側の画面をタッチして先手を決めます
-            </p>
+    <div id="overlay" class="hidden">
+        <div class="overlay-box animate-pulse-soft">
+            <p id="overlay-title">先手の側をタッチしてください</p>
+            <p id="overlay-sub">左側または右側の画面をタッチして先手を決めます</p>
         </div>
     </div>
 
-    <!-- 確認ダイアログ（リセット / 設定変更共通） -->
-    <div id="confirm-modal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-[#2b2e33] text-gray-100 border-2 border-gray-500 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
-            <h2 id="confirm-title" class="text-xl sm:text-2xl font-black mb-2">確認</h2>
-            <p id="confirm-desc" class="text-sm text-gray-300 mb-6">
-                操作を実行しますか？
-            </p>
-            <div class="flex gap-3 justify-center">
-                <button id="btn-confirm-cancel" type="button" class="flex-1 py-3 px-4 rounded-xl bg-gray-600 hover:bg-gray-500 text-white font-bold text-base active:scale-95 transition">
-                    キャンセル
-                </button>
-                <button id="btn-confirm-ok" type="button" class="flex-1 py-3 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-base active:scale-95 transition">
-                    実行する
-                </button>
+    <!-- 確認ダイアログ（新規対局 / 終了 共通） -->
+    <div id="confirm-modal" class="modal-backdrop hidden">
+        <div class="confirm-box">
+            <h2 id="confirm-title" style="margin:0 0 8px 0; font-size:1.3rem; font-weight:900;">確認</h2>
+            <p id="confirm-desc" style="margin:0; font-size:0.9rem; color:#d1d5db; line-height:1.5;">操作を実行しますか？</p>
+            <div class="confirm-actions">
+                <button id="btn-confirm-cancel" type="button" class="btn-cancel">キャンセル</button>
+                <button id="btn-confirm-ok" type="button" class="btn-danger">実行する</button>
             </div>
+        </div>
+    </div>
+
+    <!-- アプリ終了画面（ブラウザが自動閉じを制限した場合の案内） -->
+    <div id="exit-screen" class="modal-backdrop hidden" style="z-index: 50; background-color: #1f2226;">
+        <div class="confirm-box">
+            <h2 style="margin:0 0 10px 0; font-size:1.4rem; font-weight:900;">対局時計を終了しました</h2>
+            <p style="margin:0; font-size:0.9rem; color:#d1d5db; line-height:1.6;">
+                ブラウザのタブを閉じるか、スマホのホームボタンで画面を閉じてください。
+            </p>
+            <button id="btn-reopen-app" type="button" class="btn-reopen">設定画面へ戻る</button>
         </div>
     </div>
 
     <script>
-        /**
-         * 将棋対局時計（5方式・4音声タイプ対応）
-         * 1. sudden   : 〇分切れ負け（30分 / 20分 / 10分 / 3分）
-         * 2. byoyomi  : 持ち時間（30/20/10/5/0分）＋ 秒読み（1分 / 30秒）
-         * 3. nhk      : NHK方式（持ち時間 10/5/3/0分 ＋ 考慮時間1分×10回 ＋ 秒読み30秒）
-         * 4. per_move : 1手ごと制限時間（1分 / 30秒 / 10秒）
-         * 5. fischer  : 自動加算（持ち時間 10/5/2/1分 ＋ 1手ごと 10秒 / 5秒加算）
-         */
         (() => {
             const AUTO_RETURN_DELAY_MS = 5000;
 
             // ==========================================
-            // 設定および対局状態
+            // 全画面表示（フルスクリーン）制御
+            // ==========================================
+            function requestAppFullscreen() {
+                const elem = document.documentElement;
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    if (elem.requestFullscreen) {
+                        elem.requestFullscreen().catch(() => {});
+                    } else if (elem.webkitRequestFullscreen) {
+                        elem.webkitRequestFullscreen();
+                    }
+                }
+            }
+
+            function exitAppFullscreen() {
+                if (document.fullscreenElement || document.webkitFullscreenElement) {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    }
+                }
+            }
+
+            function toggleFullscreen() {
+                if (document.fullscreenElement || document.webkitFullscreenElement) {
+                    exitAppFullscreen();
+                } else {
+                    requestAppFullscreen();
+                }
+            }
+
+            // ==========================================
+            // 4要素自由組み合わせ設定 ＆ 対局状態
             // ==========================================
             const config = {
-                mode: 'sudden',                 // 'sudden' | 'byoyomi' | 'nhk' | 'per_move' | 'fischer'
-                suddenMin: 30,                  // 30, 20, 10, 3
-                byoMainMin: 10,                 // 30, 20, 10, 5, 0
-                byoSec: 30,                     // 60, 30
-                nhkMainMin: 10,                 // 10, 5, 3, 0
-                perMoveSec: 60,                 // 60, 30, 10
-                fischerMainMin: 5,              // 10, 5, 2, 1
-                fischerIncSec: 10,              // 10, 5
-                voiceProfile: 'female_energetic', // 'female_energetic' | 'female_calm' | 'male' | 'none'
+                mainMin: 30,                    // 60, 30, 20, 10, 3, 0
+                considerCount: 0,               // 10, 0
+                byoyomiSec: 0,                  // 60, 30, 0
+                incSec: 0,                      // 10, 5, 0
+                voiceProfile: 'female_announcer',
                 selectedVoiceURI: '',
-                senteSide: 'left'               // 'left' | 'right'
+                senteSide: 'left'
             };
 
-            // 各プレイヤーの初期状態生成
+            function isConfigValid() {
+                return config.mainMin > 0 || config.considerCount > 0 || config.byoyomiSec > 0;
+            }
+
+            /**
+             * 現在の設定から初期ステージと各時間を生成
+             * 優先順位: 持ち時間(MAIN) → 考慮時間(NHK_CONSIDER) → 秒読み(BYOYOMI)
+             */
             function createPlayerState() {
-                if (config.mode === 'sudden') {
+                if (config.mainMin > 0) {
                     return {
                         stage: 'MAIN',
-                        mainMs: config.suddenMin * 60 * 1000,
+                        mainMs: config.mainMin * 60 * 1000,
                         subMs: 0,
-                        nhkConsiderLeft: 0,
+                        considerLeft: config.considerCount,
                         moves: 0
                     };
                 }
-                if (config.mode === 'byoyomi') {
-                    const hasMain = config.byoMainMin > 0;
+                if (config.considerCount > 0) {
                     return {
-                        stage: hasMain ? 'MAIN' : 'BYOYOMI',
-                        mainMs: config.byoMainMin * 60 * 1000,
-                        subMs: config.byoSec * 1000,
-                        nhkConsiderLeft: 0,
-                        moves: 0
-                    };
-                }
-                if (config.mode === 'nhk') {
-                    const hasMain = config.nhkMainMin > 0;
-                    return {
-                        stage: hasMain ? 'MAIN' : 'NHK_CONSIDER',
-                        mainMs: config.nhkMainMin * 60 * 1000,
-                        subMs: hasMain ? 0 : 60 * 1000,
-                        nhkConsiderLeft: 10,
-                        moves: 0
-                    };
-                }
-                if (config.mode === 'per_move') {
-                    return {
-                        stage: 'BYOYOMI',
+                        stage: 'NHK_CONSIDER',
                         mainMs: 0,
-                        subMs: config.perMoveSec * 1000,
-                        nhkConsiderLeft: 0,
+                        subMs: 60 * 1000,
+                        considerLeft: config.considerCount,
                         moves: 0
                     };
                 }
-                if (config.mode === 'fischer') {
-                    return {
-                        stage: 'MAIN',
-                        mainMs: config.fischerMainMin * 60 * 1000,
-                        subMs: 0,
-                        nhkConsiderLeft: 0,
-                        moves: 0
-                    };
-                }
+                return {
+                    stage: 'BYOYOMI',
+                    mainMs: 0,
+                    subMs: config.byoyomiSec * 1000,
+                    considerLeft: 0,
+                    moves: 0
+                };
             }
 
             const state = {
                 phase: 'SETUP', // 'SETUP' | 'SELECT_SENTE' | 'READY' | 'PLAYING' | 'PAUSED' | 'TIMEOUT'
                 activeSide: null,
-                players: {
-                    left: null,
-                    right: null
-                },
-                lastAnnouncedKey: {
-                    left: '',
-                    right: ''
-                },
+                players: { left: null, right: null },
+                lastAnnouncedKey: { left: '', right: '' },
                 lastTickTime: null,
                 timerId: null,
                 autoReturnTimeoutId: null,
@@ -467,30 +750,25 @@
                 pendingAction: null
             };
 
-            // ==========================================
-            // DOM要素の取得
-            // ==========================================
             const els = {
                 setupScreen: document.getElementById('setup-screen'),
-                modeBtns: document.querySelectorAll('.mode-btn'),
-                modeOptions: document.querySelectorAll('.mode-option'),
-                suddenMinBtns: document.querySelectorAll('.sudden-min-btn'),
-                byoMinBtns: document.querySelectorAll('.byo-min-btn'),
-                byoSecBtns: document.querySelectorAll('.byo-sec-btn'),
-                nhkMinBtns: document.querySelectorAll('.nhk-min-btn'),
-                perMoveBtns: document.querySelectorAll('.per-move-btn'),
-                fischerMinBtns: document.querySelectorAll('.fischer-min-btn'),
-                fischerIncBtns: document.querySelectorAll('.fischer-inc-btn'),
+                rulePreviewBadge: document.getElementById('rule-preview-badge'),
+                mainMinBtns: document.querySelectorAll('.main-min-btn'),
+                considerBtns: document.querySelectorAll('.consider-btn'),
+                byoyomiBtns: document.querySelectorAll('.byoyomi-btn'),
+                incBtns: document.querySelectorAll('.inc-btn'),
+                setupErrorMsg: document.getElementById('setup-error-msg'),
 
                 voiceDeviceSelect: document.getElementById('voice-device-select'),
                 btnTestVoice: document.getElementById('btn-test-voice'),
                 voiceProfBtns: document.querySelectorAll('.voice-prof-btn'),
-                btnToSente: document.getElementById('btn-to-sente'),
+                btnStartSetup: document.getElementById('btn-start-setup'),
 
                 headerRuleBadge: document.getElementById('header-rule-badge'),
+                btnFullscreen: document.getElementById('btn-fullscreen'),
                 btnPause: document.getElementById('btn-pause'),
-                btnResetTurn: document.getElementById('btn-reset-turn'),
-                btnBackSetup: document.getElementById('btn-back-setup'),
+                btnNewGame: document.getElementById('btn-new-game'),
+                btnExitApp: document.getElementById('btn-exit-app'),
 
                 panelLeft: document.getElementById('panel-left'),
                 panelRight: document.getElementById('panel-right'),
@@ -513,17 +791,78 @@
                 confirmTitle: document.getElementById('confirm-title'),
                 confirmDesc: document.getElementById('confirm-desc'),
                 btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
-                btnConfirmOk: document.getElementById('btn-confirm-ok')
+                btnConfirmOk: document.getElementById('btn-confirm-ok'),
+
+                exitScreen: document.getElementById('exit-screen'),
+                btnReopenApp: document.getElementById('btn-reopen-app')
             };
 
             // ==========================================
-            // 音声合成（4タイプ対応）＆ 駒音（Web Audio API）
+            // VOICEVOX 収録音声（WAV）再生 ＆ 予備音声合成システム
             // ==========================================
             let audioCtx = null;
             let allJaVoices = [];
+            let currentAudioEl = null;
+            const audioCache = {};
 
-            const FEMALE_KEYWORDS = ['nanami', 'haruka', 'ayumi', 'kyoko', 'o-ren', 'sayaka', 'google 日本語', 'female', 'woman'];
-            const MALE_KEYWORDS = ['ichiro', 'keita', 'otoya', 'hattori', 'male', 'man'];
+            const VOICE_KEYS = [
+                '1', '2', '3', '4', '5', '6', '7', '8', '9',
+                '10', '20', '30', '40', '50',
+                'byoyomi', 'start', 'timeout', '1min', '30sec', '10sec',
+                'select_sente', 'nhk_start',
+                'nhk_1', 'nhk_2', 'nhk_3', 'nhk_4', 'nhk_5', 'nhk_6', 'nhk_7', 'nhk_8', 'nhk_9',
+                'min_2', 'min_3', 'min_5', 'min_10', 'min_15', 'min_20', 'min_25', 'min_30', 'min_40', 'min_50'
+            ];
+
+            function preloadVoiceFiles() {
+                ['female', 'male'].forEach(gender => {
+                    VOICE_KEYS.forEach(key => {
+                        const cacheKey = `${gender}/${key}`;
+                        const audio = new Audio(`voice/${gender}/${key}.wav`);
+                        audio.preload = 'auto';
+                        audio.addEventListener('canplaythrough', () => {
+                            audioCache[cacheKey] = audio;
+                        }, { once: true });
+                        audio.addEventListener('error', () => {}, { once: true });
+                    });
+                });
+            }
+            preloadVoiceFiles();
+
+            function playRecordedVoice(key) {
+                if (config.voiceProfile !== 'female_announcer' && config.voiceProfile !== 'male_announcer') {
+                    return false;
+                }
+                const gender = config.voiceProfile === 'female_announcer' ? 'female' : 'male';
+                const cacheKey = `${gender}/${key}`;
+                const cached = audioCache[cacheKey];
+                if (!cached) return false;
+
+                try {
+                    stopAllVoices();
+                    const player = cached.cloneNode();
+                    player.volume = 1.0;
+                    currentAudioEl = player;
+                    const p = player.play();
+                    if (p !== undefined) p.catch(() => {});
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function stopAllVoices() {
+                if (currentAudioEl) {
+                    try {
+                        currentAudioEl.pause();
+                        currentAudioEl.currentTime = 0;
+                    } catch (e) {}
+                    currentAudioEl = null;
+                }
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+            }
 
             function populateVoices() {
                 if (!('speechSynthesis' in window)) return;
@@ -531,16 +870,14 @@
                 allJaVoices = voices.filter(v => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
 
                 const currentVal = els.voiceDeviceSelect.value;
-                els.voiceDeviceSelect.innerHTML = '<option value="">端末音声：自動選択</option>';
+                els.voiceDeviceSelect.innerHTML = '<option value="">予備音声：自動</option>';
                 allJaVoices.forEach(v => {
                     const opt = document.createElement('option');
                     opt.value = v.voiceURI;
                     opt.textContent = v.name.replace(/Microsoft |Google |Apple /g, '');
                     els.voiceDeviceSelect.appendChild(opt);
                 });
-                if (currentVal) {
-                    els.voiceDeviceSelect.value = currentVal;
-                }
+                if (currentVal) els.voiceDeviceSelect.value = currentVal;
             }
 
             if ('speechSynthesis' in window) {
@@ -548,26 +885,20 @@
                 window.speechSynthesis.onvoiceschanged = populateVoices;
             }
 
-            /**
-             * 選択された音声タイプ（元気な女性・落ち着いた女性・男性）に最適なボイスを選択
-             */
-            function resolveVoiceForProfile(profile) {
+            function resolveFallbackVoice() {
                 if (allJaVoices.length === 0) populateVoices();
                 if (config.selectedVoiceURI) {
                     const manual = allJaVoices.find(v => v.voiceURI === config.selectedVoiceURI);
-                    if (manual) return { voice: manual, isNativeGenderMatch: true };
+                    if (manual) return manual;
                 }
-                if (allJaVoices.length === 0) return { voice: null, isNativeGenderMatch: false };
+                if (allJaVoices.length === 0) return null;
 
-                if (profile === 'male') {
-                    const maleVoice = allJaVoices.find(v => MALE_KEYWORDS.some(k => v.name.toLowerCase().includes(k)));
-                    if (maleVoice) return { voice: maleVoice, isNativeGenderMatch: true };
-                    return { voice: allJaVoices[0], isNativeGenderMatch: false };
-                } else {
-                    const femaleVoice = allJaVoices.find(v => FEMALE_KEYWORDS.some(k => v.name.toLowerCase().includes(k)));
-                    if (femaleVoice) return { voice: femaleVoice, isNativeGenderMatch: true };
-                    return { voice: allJaVoices[0], isNativeGenderMatch: false };
-                }
+                const isMale = config.voiceProfile === 'male_announcer';
+                const keywords = isMale
+                    ? ['ichiro', 'keita', 'otoya', 'hattori', 'male', 'man']
+                    : ['nanami', 'haruka', 'ayumi', 'kyoko', 'o-ren', 'sayaka', 'google 日本語', 'female', 'woman'];
+
+                return allJaVoices.find(v => keywords.some(k => v.name.toLowerCase().includes(k))) || allJaVoices[0];
             }
 
             function unlockAudioAndSpeech() {
@@ -576,9 +907,7 @@
                         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
                         if (AudioContextClass) audioCtx = new AudioContextClass();
                     }
-                    if (audioCtx && audioCtx.state === 'suspended') {
-                        audioCtx.resume();
-                    }
+                    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
                 } catch (e) {}
 
                 if ('speechSynthesis' in window && config.voiceProfile !== 'none') {
@@ -592,47 +921,25 @@
                 }
             }
 
-            /**
-             * 4つの音声プロファイルに応じた読み上げ実行
-             * - female_energetic : 若い女性・少し早め（pitch 1.24, rate 1.18）
-             * - female_calm      : 落ち着いたアナウンサー風（pitch 1.02, rate 1.00）
-             * - male             : 男性声（男性ボイス優先、汎用音声時は低ピッチ 0.78 で男性化）
-             * - none             : 読み上げなし
-             */
-            function speak(text, isUrgentCount = false) {
+            function speak(text, isUrgentCount = false, audioKey = null) {
                 if (config.voiceProfile === 'none') return;
+                if (audioKey && playRecordedVoice(audioKey)) return;
                 if (!('speechSynthesis' in window)) return;
 
                 try {
-                    window.speechSynthesis.cancel();
+                    stopAllVoices();
                     const utter = new SpeechSynthesisUtterance(text);
                     utter.lang = 'ja-JP';
+                    const voice = resolveFallbackVoice();
+                    if (voice) utter.voice = voice;
 
-                    const { voice, isNativeGenderMatch } = resolveVoiceForProfile(config.voiceProfile);
-                    if (voice) {
-                        utter.voice = voice;
-                    }
-
-                    if (config.voiceProfile === 'female_energetic') {
-                        utter.pitch = 1.24;
-                        utter.rate = isUrgentCount ? 1.26 : 1.18;
-                    } else if (config.voiceProfile === 'female_calm') {
-                        utter.pitch = 1.02;
-                        utter.rate = isUrgentCount ? 1.12 : 1.00;
-                    } else if (config.voiceProfile === 'male') {
-                        // ネイティブ男性ボイスがあれば自然な0.95、女性/中性ボイスしか無ければ0.76で低い男性声に調整
-                        utter.pitch = isNativeGenderMatch ? 0.95 : 0.76;
-                        utter.rate = isUrgentCount ? 1.14 : 1.03;
-                    }
-
+                    utter.pitch = config.voiceProfile === 'male_announcer' ? 0.92 : 1.03;
+                    utter.rate = isUrgentCount ? 1.12 : 1.02;
                     utter.volume = 1.0;
                     window.speechSynthesis.speak(utter);
                 } catch (e) {}
             }
 
-            /**
-             * 将棋の駒音・時計タッチ音（Web Audio API）
-             */
             function playWoodClick(type = 'tap') {
                 try {
                     if (!audioCtx) {
@@ -672,9 +979,6 @@
                 } catch (e) {}
             }
 
-            // ==========================================
-            // 画面スリープ防止 (Wake Lock)
-            // ==========================================
             async function requestWakeLock() {
                 if ('wakeLock' in navigator) {
                     try {
@@ -687,122 +991,69 @@
             }
 
             // ==========================================
-            // 設定画面 UI 操作ロジック
+            // ルール表示テキスト生成 ＆ 設定画面 UI 更新
             // ==========================================
-            function updateSetupUI() {
-                // モードボタン
-                els.modeBtns.forEach(btn => {
-                    const isSelected = btn.dataset.mode === config.mode;
-                    const extraCol = btn.dataset.mode === 'fischer' ? 'col-span-2 sm:col-span-1 ' : '';
-                    btn.className = isSelected
-                        ? `mode-btn ${extraCol}p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-100 bg-gray-100 text-gray-900 font-bold shadow-md`
-                        : `mode-btn ${extraCol}p-2.5 rounded-xl border-2 text-left transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]`;
-                });
-
-                // モード別サブ設定表示
-                els.modeOptions.forEach(opt => opt.classList.add('hidden'));
-                const targetOpt = document.getElementById(`opt-${config.mode}`);
-                if (targetOpt) targetOpt.classList.remove('hidden');
-
-                // 方式1：切れ負け分数
-                els.suddenMinBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.suddenMin;
-                    btn.className = active
-                        ? 'sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900'
-                        : 'sudden-min-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式2：秒読み持ち時間
-                els.byoMinBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.byoMainMin;
-                    btn.className = active
-                        ? 'byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900'
-                        : 'byo-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式2：秒読み秒数
-                els.byoSecBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.byoSec;
-                    btn.className = active
-                        ? 'byo-sec-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900'
-                        : 'byo-sec-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式3：NHK持ち時間
-                els.nhkMinBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.nhkMainMin;
-                    btn.className = active
-                        ? 'nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900'
-                        : 'nhk-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式4：1手ごと制限時間（1分・30秒・10秒）
-                els.perMoveBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.perMoveSec;
-                    btn.className = active
-                        ? 'per-move-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900'
-                        : 'per-move-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式5：フィッシャー持ち時間（10分・5分・2分・1分）
-                els.fischerMinBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.fischerMainMin;
-                    btn.className = active
-                        ? 'fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-100 bg-gray-100 text-gray-900'
-                        : 'fischer-min-btn py-2 rounded-lg font-bold text-xs sm:text-sm border border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 方式5：フィッシャー加算秒数（10秒・5秒）
-                els.fischerIncBtns.forEach(btn => {
-                    const active = Number(btn.dataset.val) === config.fischerIncSec;
-                    btn.className = active
-                        ? 'fischer-inc-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-100 bg-gray-100 text-gray-900'
-                        : 'fischer-inc-btn py-2.5 rounded-xl font-black text-sm sm:text-base border-2 border-gray-600 bg-[#383c42] text-gray-200';
-                });
-
-                // 音声プロファイル選択ボタン
-                els.voiceProfBtns.forEach(btn => {
-                    const active = btn.dataset.profile === config.voiceProfile;
-                    btn.className = active
-                        ? 'voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-100 bg-gray-100 text-gray-900 font-bold shadow-md'
-                        : 'voice-prof-btn p-2.5 rounded-xl border-2 text-center transition active:scale-95 border-gray-600 bg-[#383c42] text-gray-200 hover:bg-[#42474f]';
-                });
-
-                els.btnTestVoice.disabled = config.voiceProfile === 'none';
-                els.btnTestVoice.classList.toggle('opacity-40', config.voiceProfile === 'none');
+            function getRuleTitleText() {
+                const parts = [];
+                if (config.mainMin > 0) {
+                    parts.push(config.mainMin === 60 ? '1時間' : `${config.mainMin}分`);
+                }
+                if (config.incSec > 0) {
+                    parts.push(`+${config.incSec}秒加算`);
+                }
+                if (config.considerCount > 0) {
+                    parts.push(`考慮1分×${config.considerCount}回`);
+                }
+                if (config.byoyomiSec > 0) {
+                    parts.push(`秒読み${config.byoyomiSec === 60 ? '1分' : '30秒'}`);
+                }
+                if (parts.length === 0) return '時間未設定';
+                if (parts.length === 1 && config.mainMin > 0) {
+                    return `${parts[0]}切れ負け`;
+                }
+                return parts.join(' ＋ ');
             }
 
-            // 設定画面イベント登録
-            els.modeBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.mode = btn.dataset.mode;
+            function updateSetupUI() {
+                els.mainMinBtns.forEach(btn => btn.classList.toggle('selected', Number(btn.dataset.val) === config.mainMin));
+                els.considerBtns.forEach(btn => btn.classList.toggle('selected', Number(btn.dataset.val) === config.considerCount));
+                els.byoyomiBtns.forEach(btn => btn.classList.toggle('selected', Number(btn.dataset.val) === config.byoyomiSec));
+                els.incBtns.forEach(btn => btn.classList.toggle('selected', Number(btn.dataset.val) === config.incSec));
+                els.voiceProfBtns.forEach(btn => btn.classList.toggle('selected', btn.dataset.profile === config.voiceProfile));
+
+                els.btnTestVoice.disabled = config.voiceProfile === 'none';
+
+                const valid = isConfigValid();
+                els.btnStartSetup.disabled = !valid;
+                els.setupErrorMsg.classList.toggle('hidden', valid);
+                els.rulePreviewBadge.textContent = getRuleTitleText();
+            }
+
+            els.mainMinBtns.forEach(btn => btn.addEventListener('click', () => {
+                config.mainMin = Number(btn.dataset.val);
+                // 持ち時間が「なし」になった場合は自動加算も「なし」に連動
+                if (config.mainMin === 0 && config.incSec > 0) {
+                    config.incSec = 0;
+                }
                 updateSetupUI();
             }));
-            els.suddenMinBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.suddenMin = Number(btn.dataset.val);
+
+            els.considerBtns.forEach(btn => btn.addEventListener('click', () => {
+                config.considerCount = Number(btn.dataset.val);
                 updateSetupUI();
             }));
-            els.byoMinBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.byoMainMin = Number(btn.dataset.val);
+
+            els.byoyomiBtns.forEach(btn => btn.addEventListener('click', () => {
+                config.byoyomiSec = Number(btn.dataset.val);
                 updateSetupUI();
             }));
-            els.byoSecBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.byoSec = Number(btn.dataset.val);
-                updateSetupUI();
-            }));
-            els.nhkMinBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.nhkMainMin = Number(btn.dataset.val);
-                updateSetupUI();
-            }));
-            els.perMoveBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.perMoveSec = Number(btn.dataset.val);
-                updateSetupUI();
-            }));
-            els.fischerMinBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.fischerMainMin = Number(btn.dataset.val);
-                updateSetupUI();
-            }));
-            els.fischerIncBtns.forEach(btn => btn.addEventListener('click', () => {
-                config.fischerIncSec = Number(btn.dataset.val);
+
+            els.incBtns.forEach(btn => btn.addEventListener('click', () => {
+                config.incSec = Number(btn.dataset.val);
+                // 自動加算を選んだのに持ち時間が「なし」の場合は、自動的に10分をセット
+                if (config.incSec > 0 && config.mainMin === 0) {
+                    config.mainMin = 10;
+                }
                 updateSetupUI();
             }));
 
@@ -810,44 +1061,48 @@
                 config.voiceProfile = btn.dataset.profile;
                 updateSetupUI();
             }));
+
             els.voiceDeviceSelect.addEventListener('change', () => {
                 config.selectedVoiceURI = els.voiceDeviceSelect.value;
             });
+
             els.btnTestVoice.addEventListener('click', () => {
                 if (config.voiceProfile === 'none') return;
                 unlockAudioAndSpeech();
-                speak('対局開始！残り10分です', false);
+                if (config.voiceProfile === 'female_announcer' || config.voiceProfile === 'male_announcer') {
+                    const played = playRecordedVoice('byoyomi');
+                    if (played) {
+                        setTimeout(() => playRecordedVoice('10'), 1400);
+                        setTimeout(() => playRecordedVoice('9'), 2100);
+                        setTimeout(() => playRecordedVoice('8'), 2800);
+                        return;
+                    }
+                }
+                speak('秒読みに入ります。10、9、8', false, null);
             });
 
-            // 「次へ（先手の側を設定）」ボタン押下 → 先手選択ステップへ
-            els.btnToSente.addEventListener('click', () => {
+            // 画面下の「対局開始」ボタン → 全画面化して先手選択画面へ
+            els.btnStartSetup.addEventListener('click', () => {
+                if (!isConfigValid()) return;
+                requestAppFullscreen();
                 unlockAudioAndSpeech();
                 requestWakeLock();
                 playWoodClick('tap');
                 enterSenteSelection();
             });
 
+            els.btnFullscreen.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleFullscreen();
+            });
+
             // ==========================================
             // 対局準備・表示フォーマット・描画ロジック
             // ==========================================
-            function getRuleTitleText() {
-                switch (config.mode) {
-                    case 'sudden':   return `${config.suddenMin}分切れ負け`;
-                    case 'byoyomi':  return `${config.byoMainMin}分＋秒読み${config.byoSec === 60 ? '1分' : '30秒'}`;
-                    case 'nhk':      return `NHK方式（${config.nhkMainMin}分＋考慮10回＋30秒）`;
-                    case 'per_move': return `1手${config.perMoveSec === 60 ? '1分' : config.perMoveSec + '秒'}`;
-                    case 'fischer':  return `${config.fischerMainMin}分＋1手${config.fischerIncSec}秒加算`;
-                    default:         return '';
-                }
-            }
-
-            /**
-             * ステップ2：先手の側をタッチして決める状態に入る
-             */
             function enterSenteSelection() {
                 stopTimerLoop();
                 clearTimeout(state.autoReturnTimeoutId);
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                stopAllVoices();
 
                 state.players.left = createPlayerState();
                 state.players.right = createPlayerState();
@@ -859,12 +1114,9 @@
                 els.headerRuleBadge.textContent = getRuleTitleText();
                 els.setupScreen.classList.add('hidden');
                 render();
-                speak('先手の側をタッチしてください', false);
+                speak('先手の側をタッチしてください', false, 'select_sente');
             }
 
-            /**
-             * ステップ3：先手が決まったあとの「対局開始」待機状態に入る
-             */
             function enterReadyState() {
                 stopTimerLoop();
                 clearTimeout(state.autoReturnTimeoutId);
@@ -879,9 +1131,6 @@
                 render();
             }
 
-            /**
-             * ミリ秒を「〇分〇秒」にフォーマットする
-             */
             function formatTimeJapanese(ms) {
                 const totalSec = Math.max(0, Math.ceil(ms / 1000));
                 const min = Math.floor(totalSec / 60);
@@ -889,11 +1138,10 @@
                 return `${min}分${String(sec).padStart(2, '0')}秒`;
             }
 
-            /**
-             * 画面全体の描画更新
-             */
             function render() {
                 if (!state.players.left || !state.players.right) return;
+
+                const isPreStart = (state.phase === 'SELECT_SENTE' || state.phase === 'READY');
 
                 if (state.phase === 'SELECT_SENTE') {
                     els.roleLeft.textContent = '左側';
@@ -903,11 +1151,14 @@
                     els.roleRight.textContent = config.senteSide === 'right' ? '先手 ☗' : '後手 ☖';
                 }
 
+                // 開始前は手数バッジを隠す
+                els.movesLeft.classList.toggle('hidden', isPreStart);
+                els.movesRight.classList.toggle('hidden', isPreStart);
                 els.movesLeft.textContent = `${state.players.left.moves}手`;
                 els.movesRight.textContent = `${state.players.right.moves}手`;
 
-                renderSide('left', els.panelLeft, els.subinfoLeft, els.timeLeft, els.statusLeft);
-                renderSide('right', els.panelRight, els.subinfoRight, els.timeRight, els.statusRight);
+                renderSide('left', els.panelLeft, els.subinfoLeft, els.timeLeft, els.statusLeft, isPreStart);
+                renderSide('right', els.panelRight, els.subinfoRight, els.timeRight, els.statusRight, isPreStart);
 
                 els.btnPause.disabled = !(state.phase === 'PLAYING' || state.phase === 'PAUSED');
                 els.btnPause.textContent = state.phase === 'PAUSED' ? '再開' : '一時停止';
@@ -915,71 +1166,77 @@
                 renderOverlay();
             }
 
-            function renderSide(side, panelEl, subinfoEl, timeEl, statusEl) {
+            function renderSide(side, panelEl, subinfoEl, timeEl, statusEl, isPreStart) {
                 const p = state.players[side];
                 const isTurn = (state.phase === 'PLAYING' || state.phase === 'PAUSED') && state.activeSide === side;
 
-                // パネルの明暗（指している側を明るいグレー、待機側を暗いグレー）
                 panelEl.classList.remove('panel-active', 'panel-inactive');
                 panelEl.classList.add(isTurn ? 'panel-active' : 'panel-inactive');
 
-                // 現在表示すべき時間（ms）とサブ情報の決定
+                // 開始前（「先手の側をタッチしてください」「画面のどこかをタッチすると対局開始」）は
+                // 案内カードと重ならないよう、後ろの分秒・サブ情報を非表示にする
+                if (isPreStart) {
+                    subinfoEl.classList.add('invisible-keep-space');
+                    timeEl.classList.add('invisible-keep-space');
+                } else {
+                    subinfoEl.classList.remove('invisible-keep-space');
+                    timeEl.classList.remove('invisible-keep-space');
+                }
+
                 let displayMs = 0;
                 if (p.stage === 'MAIN') {
                     displayMs = p.mainMs;
-                    if (config.mode === 'fischer') {
-                        subinfoEl.innerHTML = `<span class="px-2.5 py-0.5 rounded-md bg-black/15">持ち時間（+${config.fischerIncSec}秒加算）</span>`;
-                    } else if (config.mode === 'nhk') {
-                        subinfoEl.innerHTML = `<span class="px-2.5 py-0.5 rounded-md bg-black/15">持ち時間（考慮残り${p.nhkConsiderLeft}回）</span>`;
-                    } else if (config.mode === 'byoyomi') {
-                        subinfoEl.innerHTML = `<span class="px-2.5 py-0.5 rounded-md bg-black/15">持ち時間（後${config.byoSec === 60 ? '1分' : '30秒'}秒読み）</span>`;
-                    } else {
-                        subinfoEl.innerHTML = '<span>持ち時間</span>';
-                    }
+                    const extras = [];
+                    if (config.incSec > 0) extras.push(`+${config.incSec}秒加算`);
+                    if (config.considerCount > 0) extras.push(`考慮${p.considerLeft}回`);
+                    if (config.byoyomiSec > 0) extras.push(`秒読み${config.byoyomiSec === 60 ? '1分' : '30秒'}`);
+
+                    subinfoEl.innerHTML = extras.length > 0
+                        ? `<span class="subinfo-box">持ち時間（${extras.join('・')}）</span>`
+                        : '<span>持ち時間</span>';
                 } else if (p.stage === 'NHK_CONSIDER') {
                     displayMs = p.subMs;
-                    subinfoEl.innerHTML = `<span class="px-3 py-0.5 rounded-full bg-gray-700 text-white shadow-xs">考慮時間（残り ${p.nhkConsiderLeft} 回）</span>`;
+                    subinfoEl.innerHTML = `<span class="subinfo-pill">考慮時間（残り ${p.considerLeft} 回）</span>`;
                 } else if (p.stage === 'BYOYOMI') {
                     displayMs = p.subMs;
-                    let label = '';
-                    if (config.mode === 'per_move') {
-                        label = `1手${config.perMoveSec === 60 ? '1分' : config.perMoveSec + '秒'}`;
-                    } else if (config.mode === 'nhk') {
-                        label = '秒読み（30秒）';
-                    } else {
-                        label = `秒読み（${config.byoSec === 60 ? '1分' : '30秒'}）`;
-                    }
-                    subinfoEl.innerHTML = `<span class="px-3 py-0.5 rounded-full bg-gray-700 text-white shadow-xs">${label}</span>`;
+                    const label = config.byoyomiSec === 60 ? '秒読み（1分）' : '秒読み（30秒）';
+                    subinfoEl.innerHTML = `<span class="subinfo-pill">${label}</span>`;
                 }
 
                 timeEl.textContent = formatTimeJapanese(displayMs);
 
-                // 残り10秒以内になったら文字を赤にする
+                /**
+                 * 赤文字強調の判定：
+                 * 「指さないと時間切れ負けになる最終段階」の残り10秒以下のみ赤文字にする
+                 */
                 const remainSec = Math.ceil(displayMs / 1000);
-                if (remainSec <= 10 && (state.phase === 'PLAYING' || state.phase === 'PAUSED' || state.phase === 'TIMEOUT')) {
+                const hasNextStage = (p.stage === 'MAIN' && (config.considerCount > 0 || config.byoyomiSec > 0)) ||
+                                     (p.stage === 'NHK_CONSIDER' && config.byoyomiSec > 0);
+                const isFatalStage = !hasNextStage;
+
+                if (isFatalStage && remainSec <= 10 && (state.phase === 'PLAYING' || state.phase === 'PAUSED' || state.phase === 'TIMEOUT')) {
                     timeEl.classList.add('time-urgent');
                 } else {
                     timeEl.classList.remove('time-urgent');
                 }
 
-                // 下部ステータス表示
                 if (state.phase === 'SELECT_SENTE') {
-                    statusEl.innerHTML = '<span class="opacity-85">先手ならこちらをタッチ</span>';
+                    statusEl.innerHTML = '<span style="opacity:0.85;">先手ならこちらをタッチ</span>';
                 } else if (state.phase === 'READY') {
                     const isSente = config.senteSide === side;
                     statusEl.innerHTML = isSente
-                        ? '<span class="underline decoration-2">先手 ☗（最初に指します）</span>'
-                        : '<span class="opacity-70">後手 ☖（待機）</span>';
+                        ? '<span style="text-decoration:underline;">先手 ☗（最初に指します）</span>'
+                        : '<span style="opacity:0.7;">後手 ☖（待機）</span>';
                 } else if (state.phase === 'PLAYING') {
                     statusEl.innerHTML = isTurn
-                        ? '<span class="px-3.5 py-1 rounded-full bg-gray-800 text-white shadow-sm">手番です（指したらタッチ）</span>'
-                        : '<span class="opacity-65">相手の手番です</span>';
+                        ? '<span class="status-turn">手番です（指したらタッチ）</span>'
+                        : '<span style="opacity:0.65;">相手の手番です</span>';
                 } else if (state.phase === 'PAUSED') {
-                    statusEl.innerHTML = '<span class="px-3 py-1 rounded-full bg-gray-700 text-white">一時停止中</span>';
+                    statusEl.innerHTML = '<span class="status-paused">一時停止中</span>';
                 } else if (state.phase === 'TIMEOUT') {
                     statusEl.innerHTML = remainSec === 0
-                        ? '<span class="px-3.5 py-1 rounded-full bg-red-600 text-white font-black">時間切れ</span>'
-                        : '<span class="font-bold">対局終了</span>';
+                        ? '<span class="status-timeout">時間切れ</span>'
+                        : '<span>対局終了</span>';
                 }
             }
 
@@ -1001,14 +1258,14 @@
                     els.overlay.classList.remove('hidden');
                     const loserText = state.activeSide === config.senteSide ? '先手' : '後手';
                     els.overlayTitle.textContent = `時間切れ（${loserText}の負け）`;
-                    els.overlaySub.textContent = '5秒後に「対局開始」の画面に戻ります';
+                    els.overlaySub.textContent = '5秒後に「先手選択」の画面に戻ります';
                 } else {
                     els.overlay.classList.add('hidden');
                 }
             }
 
             // ==========================================
-            // タイマー進行 ＆ 5方式のルールエンジン
+            // タイマー進行 ＆ 自由組み合わせルールエンジン
             // ==========================================
             function startTimerLoop() {
                 stopTimerLoop();
@@ -1040,45 +1297,42 @@
 
                     if (currSec < prevSec) {
                         if (currSec === 0) {
-                            if (config.mode === 'sudden' || config.mode === 'fischer') {
+                            // 持ち時間終了 → 次の段階へ移行（なければ時間切れ）
+                            if (config.considerCount > 0) {
+                                p.stage = 'NHK_CONSIDER';
+                                p.considerLeft = config.considerCount;
+                                p.subMs = 60 * 1000;
+                                speak('持ち時間がなくなりました。考慮時間1分が10回あります', false, 'nhk_start');
+                            } else if (config.byoyomiSec > 0) {
+                                p.stage = 'BYOYOMI';
+                                p.subMs = config.byoyomiSec * 1000;
+                                speak('秒読みに入ります', false, 'byoyomi');
+                            } else {
                                 handleTimeout(side);
                                 return;
-                            } else if (config.mode === 'byoyomi') {
-                                p.stage = 'BYOYOMI';
-                                p.subMs = config.byoSec * 1000;
-                                speak(`持ち時間がなくなりました。1手${config.byoSec === 60 ? '1分' : '30秒'}の秒読みです`, false);
-                            } else if (config.mode === 'nhk') {
-                                p.stage = 'NHK_CONSIDER';
-                                p.nhkConsiderLeft = 10;
-                                p.subMs = 60 * 1000;
-                                speak('持ち時間がなくなりました。考慮時間1分が10回あります', false);
                             }
                         } else {
                             announceMainCountdown(side, currSec);
                         }
                     }
                 } else if (p.stage === 'NHK_CONSIDER') {
+                    // 考慮時間中：途中のカウントダウンは一切行わず、1分切れたら次の回数または秒読みへ移行
                     const prevSec = Math.ceil(p.subMs / 1000);
                     p.subMs = Math.max(0, p.subMs - deltaMs);
                     const currSec = Math.ceil(p.subMs / 1000);
 
-                    if (currSec < prevSec) {
-                        if (currSec === 0) {
-                            p.nhkConsiderLeft -= 1;
-                            if (p.nhkConsiderLeft > 0) {
-                                p.subMs = 60 * 1000;
-                                speak(`考慮時間、残り${p.nhkConsiderLeft}回です`, false);
-                            } else {
-                                p.stage = 'BYOYOMI';
-                                p.subMs = 30 * 1000;
-                                speak('考慮時間終了、30秒秒読みに入ります', false);
-                            }
-                        } else if (currSec === 30) {
-                            speak('残り30秒です', false);
-                        } else if (currSec === 10) {
-                            speak('残り10秒', false);
-                        } else if (currSec <= 9 && currSec >= 1) {
-                            speak(String(currSec), true);
+                    if (currSec < prevSec && currSec === 0) {
+                        p.considerLeft -= 1;
+                        if (p.considerLeft > 0) {
+                            p.subMs = 60 * 1000;
+                            speak(`考慮時間、残り${p.considerLeft}回です`, false, `nhk_${p.considerLeft}`);
+                        } else if (config.byoyomiSec > 0) {
+                            p.stage = 'BYOYOMI';
+                            p.subMs = config.byoyomiSec * 1000;
+                            speak('秒読みに入ります', false, 'byoyomi');
+                        } else {
+                            handleTimeout(side);
+                            return;
                         }
                     }
                 } else if (p.stage === 'BYOYOMI') {
@@ -1101,51 +1355,56 @@
 
             /**
              * 持ち時間中の読み上げ：
-             * 5分まで5分ごと、1分前、30秒前、10秒前、9秒から1秒ごと
+             * - 30分超は10分ごと、30分以下は5分ごと、残り1分を案内
+             * - 最後の10秒秒読みは「考慮時間も秒読みもなし（切れたら即負け）」のときのみ実行
              */
             function announceMainCountdown(side, sec) {
                 const key = `MAIN_${sec}`;
                 if (state.lastAnnouncedKey[side] === key) return;
                 state.lastAnnouncedKey[side] = key;
 
-                if (sec >= 300 && sec % 300 === 0) {
+                const isFatalMain = (config.considerCount === 0 && config.byoyomiSec === 0);
+
+                if (sec > 1800 && sec % 600 === 0) {
                     const mins = sec / 60;
-                    speak(`残り${mins}分です`, false);
+                    speak(`残り${mins}分です`, false, `min_${mins}`);
+                } else if (sec >= 300 && sec <= 1800 && sec % 300 === 0) {
+                    const mins = sec / 60;
+                    speak(`残り${mins}分です`, false, `min_${mins}`);
                 } else if (sec === 60) {
-                    speak('残り1分です', false);
-                } else if (sec === 30) {
-                    speak('残り30秒です', false);
-                } else if (sec === 10) {
-                    speak('残り10秒', false);
-                } else if (sec <= 9 && sec >= 1) {
-                    speak(String(sec), true);
+                    speak('残り1分です', false, '1min');
+                } else if (isFatalMain) {
+                    if (sec === 30) {
+                        speak('30秒', false, '30');
+                    } else if (sec === 10) {
+                        speak('10秒', false, '10');
+                    } else if (sec <= 9 && sec >= 1) {
+                        speak(String(sec), true, String(sec));
+                    }
                 }
             }
 
             /**
-             * 秒読み・1手ごと中の読み上げ：
-             * 1分設定時は30秒前・10秒前・9〜1秒、30秒設定時は10秒前・9〜1秒、10秒設定時は9〜1秒
+             * 秒読み中の読み上げ（最終段階）
              */
             function announceByoyomiCountdown(side, sec) {
                 const key = `BYO_${sec}`;
                 if (state.lastAnnouncedKey[side] === key) return;
                 state.lastAnnouncedKey[side] = key;
 
-                const isOneMin = (config.mode === 'per_move' && config.perMoveSec === 60) ||
-                                 (config.mode === 'byoyomi' && config.byoSec === 60);
+                const isOneMin = (config.byoyomiSec === 60);
 
-                if (sec === 30 && isOneMin) {
-                    speak('残り30秒です', false);
+                if (isOneMin && (sec === 50 || sec === 40 || sec === 30 || sec === 20)) {
+                    speak(`${sec}秒`, false, String(sec));
+                } else if (!isOneMin && sec === 20) {
+                    speak('20秒', false, '20');
                 } else if (sec === 10) {
-                    speak('残り10秒', false);
+                    speak('10秒', false, '10');
                 } else if (sec <= 9 && sec >= 1) {
-                    speak(String(sec), true);
+                    speak(String(sec), true, String(sec));
                 }
             }
 
-            /**
-             * 時間切れ終了処理（5秒後に「対局開始」待機状態へ自動復帰）
-             */
             function handleTimeout(loserSide) {
                 stopTimerLoop();
                 state.phase = 'TIMEOUT';
@@ -1154,12 +1413,12 @@
                 else p.subMs = 0;
 
                 playWoodClick('end');
-                speak('時間切れです', false);
+                speak('時間切れです', false, 'timeout');
                 render();
 
                 clearTimeout(state.autoReturnTimeoutId);
                 state.autoReturnTimeoutId = setTimeout(() => {
-                    enterReadyState();
+                    enterSenteSelection();
                 }, AUTO_RETURN_DELAY_MS);
             }
 
@@ -1171,8 +1430,8 @@
                 panelEl.classList.add('panel-pressed');
                 setTimeout(() => panelEl.classList.remove('panel-pressed'), 120);
 
-                // 【ステップ2：先手の側をタッチして決定】
                 if (state.phase === 'SELECT_SENTE') {
+                    requestAppFullscreen();
                     unlockAudioAndSpeech();
                     requestWakeLock();
                     playWoodClick('tap');
@@ -1181,12 +1440,12 @@
                     return;
                 }
 
-                // 【ステップ3：開始待機中】画面のどこをタッチしても対局開始
                 if (state.phase === 'READY') {
+                    requestAppFullscreen();
                     unlockAudioAndSpeech();
                     requestWakeLock();
                     playWoodClick('start');
-                    speak('対局開始', false);
+                    speak('対局開始', false, 'start');
 
                     state.activeSide = config.senteSide;
                     state.phase = 'PLAYING';
@@ -1195,11 +1454,10 @@
                     return;
                 }
 
-                // 【対局中】現在手番のパネルがタッチされた場合のみ手番交代
                 if (state.phase === 'PLAYING') {
                     if (state.activeSide !== side) return;
 
-                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                    stopAllVoices();
 
                     const now = performance.now();
                     const deltaMs = now - state.lastTickTime;
@@ -1208,25 +1466,17 @@
 
                     if (p.stage === 'MAIN') {
                         p.mainMs = Math.max(1, p.mainMs - deltaMs);
-                        // 方式5（フィッシャー）：指した直後に指定秒数（10秒 or 5秒）自動加算
-                        if (config.mode === 'fischer') {
-                            p.mainMs += config.fischerIncSec * 1000;
+                        if (config.incSec > 0) {
+                            p.mainMs += config.incSec * 1000;
                             playWoodClick('plus');
                         } else {
                             playWoodClick('tap');
                         }
                     } else if (p.stage === 'NHK_CONSIDER') {
-                        // NHK考慮時間中に指した場合、次の手番は新たな1分の考慮時間（残回数）から始まる
                         p.subMs = 60 * 1000;
                         playWoodClick('tap');
                     } else if (p.stage === 'BYOYOMI') {
-                        // 秒読み・1手ごと制限時間をリセット
-                        let resetSec = 30;
-                        if (config.mode === 'nhk') resetSec = 30;
-                        else if (config.mode === 'per_move') resetSec = config.perMoveSec;
-                        else if (config.mode === 'byoyomi') resetSec = config.byoSec;
-
-                        p.subMs = resetSec * 1000;
+                        p.subMs = config.byoyomiSec * 1000;
                         playWoodClick('tap');
                     }
 
@@ -1254,7 +1504,6 @@
             bindPanelInteraction(els.panelLeft, 'left');
             bindPanelInteraction(els.panelRight, 'right');
 
-            // 一時停止 / 再開ボタン
             els.btnPause.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (state.phase === 'PLAYING') {
@@ -1265,10 +1514,11 @@
                     else p.subMs = Math.max(0, p.subMs - deltaMs);
 
                     stopTimerLoop();
-                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                    stopAllVoices();
                     state.phase = 'PAUSED';
                     render();
                 } else if (state.phase === 'PAUSED') {
+                    requestAppFullscreen();
                     unlockAudioAndSpeech();
                     requestWakeLock();
                     state.phase = 'PLAYING';
@@ -1277,7 +1527,9 @@
                 }
             });
 
-            // 確認ダイアログ表示ヘルパー
+            // ==========================================
+            // 上部バー「新規対局」「終了」およびダイアログ制御
+            // ==========================================
             function openConfirmDialog(title, desc, actionType) {
                 state.pendingAction = actionType;
                 els.confirmTitle.textContent = title;
@@ -1285,23 +1537,23 @@
                 els.confirmModal.classList.remove('hidden');
             }
 
-            // リセットボタン（先手選択状態へリセット）
-            els.btnResetTurn.addEventListener('click', (e) => {
+            // 「新規対局」ボタン → 前回の設定を保持したまま設定画面へ戻る
+            els.btnNewGame.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openConfirmDialog(
-                    '対局をリセットしますか？',
-                    '現在の時間と手数を初期化し、「先手の側をタッチしてください」の画面へ戻ります。',
-                    'RESET_SENTE'
+                    '新規対局（設定画面）へ戻りますか？',
+                    '現在の対局を終了し、前回の設定が選ばれた状態で設定画面へ戻ります。',
+                    'NEW_GAME'
                 );
             });
 
-            // 設定変更ボタン（最初の設定画面へ戻る）
-            els.btnBackSetup.addEventListener('click', (e) => {
+            // 「終了」ボタン → ソフト終了確認
+            els.btnExitApp.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openConfirmDialog(
-                    '設定画面に戻りますか？',
-                    '現在の対局を終了し、対局方式や音声設定の変更画面へ戻ります。',
-                    'BACK_SETUP'
+                    '対局時計を終了しますか？',
+                    'タイマーと音声を停止し、対局時計を終了します。',
+                    'EXIT_APP'
                 );
             });
 
@@ -1317,21 +1569,34 @@
                 state.pendingAction = null;
                 els.confirmModal.classList.add('hidden');
 
-                if (action === 'RESET_SENTE') {
-                    enterSenteSelection();
-                } else if (action === 'BACK_SETUP') {
-                    stopTimerLoop();
-                    clearTimeout(state.autoReturnTimeoutId);
-                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                stopTimerLoop();
+                clearTimeout(state.autoReturnTimeoutId);
+                stopAllVoices();
+
+                if (action === 'NEW_GAME') {
                     state.phase = 'SETUP';
                     state.activeSide = null;
                     els.overlay.classList.add('hidden');
                     els.setupScreen.classList.remove('hidden');
                     updateSetupUI();
+                } else if (action === 'EXIT_APP') {
+                    state.phase = 'SETUP';
+                    state.activeSide = null;
+                    exitAppFullscreen();
+                    els.overlay.classList.add('hidden');
+                    els.exitScreen.classList.remove('hidden');
+                    try { window.close(); } catch (err) {}
                 }
             });
 
-            // 初期設定画面の反映
+            // 終了画面から「設定画面へ戻る」を押した場合
+            els.btnReopenApp.addEventListener('click', () => {
+                els.exitScreen.classList.add('hidden');
+                els.setupScreen.classList.remove('hidden');
+                updateSetupUI();
+            });
+
+            // 初期表示の反映
             updateSetupUI();
         })();
     </script>
