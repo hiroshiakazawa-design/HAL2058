@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>将棋対局時計（完全オフライン・自由設定・男女アナウンサー音声）</title>
+    <title>将棋対局時計（横向き専用・完全オフライン・男女アナウンサー音声）</title>
     <style>
         /* ==========================================
            完全オフライン・横長最適化スタイル
@@ -30,6 +30,39 @@
         .hidden { display: none !important; }
         .invisible-keep-space { visibility: hidden !important; }
 
+        /* 縦向き時の案内画面（横向き専用化） */
+        #portrait-warning {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background-color: #1f2226;
+            color: #f3f4f6;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+        }
+        #portrait-warning .rotate-icon {
+            font-size: 4rem;
+            margin-bottom: 16px;
+        }
+        #portrait-warning h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.4rem;
+            font-weight: 900;
+        }
+        #portrait-warning p {
+            margin: 0;
+            font-size: 0.95rem;
+            color: #d1d5db;
+            line-height: 1.6;
+        }
+        @media screen and (orientation: portrait) {
+            #portrait-warning { display: flex; }
+        }
+
         /* 待機側パネル（落ち着いたダークグレー） */
         .panel-inactive {
             background: linear-gradient(155deg, #383c42 0%, #2b2e33 100%);
@@ -38,7 +71,7 @@
             transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        /* 手番側パネル（明るく視認性の高いライトグレー） */
+        /* 手番側・先手選択側パネル（明るく視認性の高いライトグレー） */
         .panel-active {
             background: linear-gradient(155deg, #e5e7eb 0%, #d1d5db 100%);
             color: #1a1d21;
@@ -63,10 +96,53 @@
 
         @keyframes pulseSoft {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.015); }
+            50% { transform: scale(1.018); }
         }
         .animate-pulse-soft {
             animation: pulseSoft 2.2s infinite ease-in-out;
+        }
+
+        /* ==========================================
+           0. タイトル画面（「対局時計」＋「スタート」）
+           ========================================== */
+        #title-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            background: radial-gradient(circle at center, #383c42 0%, #1f2226 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .app-title {
+            margin: 0 0 32px 0;
+            font-size: clamp(2.8rem, 8vw, 5rem);
+            font-weight: 900;
+            color: #f3f4f6;
+            letter-spacing: 0.16em;
+            text-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        }
+
+        .btn-title-start {
+            padding: 18px 64px;
+            font-size: clamp(1.3rem, 3.5vw, 2rem);
+            font-weight: 900;
+            letter-spacing: 0.15em;
+            color: #111827;
+            background-color: #f3f4f6;
+            border: 3px solid #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+        .btn-title-start:active {
+            transform: scale(0.95);
+            background-color: #e5e7eb;
         }
 
         /* ==========================================
@@ -140,19 +216,12 @@
             margin-bottom: 6px;
         }
 
-        /* グリッド配置 */
         .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
         .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
         .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
         .two-col-row { display: grid; grid-template-columns: 1fr 1.15fr; gap: 8px; }
 
-        @media (max-width: 680px) {
-            .grid-6 { grid-template-columns: repeat(3, 1fr); }
-            .two-col-row { grid-template-columns: 1fr; }
-        }
-
-        /* 選択ボタンスタイル */
         .opt-btn {
             padding: 7px 4px;
             border-radius: 8px;
@@ -245,7 +314,85 @@
         .btn-primary-large:not(:disabled):active { transform: scale(0.98); }
 
         /* ==========================================
-           2. 対局時計メイン画面レイアウト
+           2. 設定内容の確認画面（新規追加）
+           ========================================== */
+        #confirm-setup-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 35;
+            background-color: rgba(24, 27, 30, 0.98);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .confirm-setup-card {
+            width: 100%;
+            max-width: 600px;
+            background-color: #2b2e33;
+            border: 2px solid #6b7280;
+            border-radius: 16px;
+            padding: 24px 28px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .confirm-setup-title {
+            margin: 0 0 16px 0;
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #f3f4f6;
+        }
+
+        .confirm-setup-summary {
+            background-color: #1f2226;
+            border: 1px solid #4b5563;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .confirm-rule-text {
+            font-size: clamp(1.2rem, 3vw, 1.6rem);
+            font-weight: 900;
+            color: #ffffff;
+            margin: 0 0 8px 0;
+        }
+
+        .confirm-voice-text {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #d1d5db;
+            margin: 0;
+        }
+
+        .confirm-setup-actions {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 14px;
+        }
+
+        .btn-back-setup, .btn-ok-setup {
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 1.15rem;
+            font-weight: 900;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-back-setup {
+            background-color: #4b5563;
+            color: #f3f4f6;
+        }
+        .btn-ok-setup {
+            background-color: #f3f4f6;
+            color: #111827;
+        }
+        .btn-back-setup:active, .btn-ok-setup:active { transform: scale(0.96); }
+
+        /* ==========================================
+           3. 対局時計メイン画面レイアウト
            ========================================== */
         .top-bar {
             position: fixed;
@@ -255,9 +402,9 @@
             z-index: 20;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             background-color: rgba(31, 34, 38, 0.92);
-            padding: 5px 12px;
+            padding: 5px 14px;
             border-radius: 9999px;
             border: 1px solid #4b5563;
             box-shadow: 0 10px 20px rgba(0,0,0,0.4);
@@ -270,9 +417,6 @@
             padding-right: 8px;
             border-right: 1px solid #4b5563;
             white-space: nowrap;
-        }
-        @media (max-width: 600px) {
-            .rule-badge { display: none; }
         }
 
         .bar-btn {
@@ -406,12 +550,12 @@
         }
 
         /* ==========================================
-           3. オーバーレイ ＆ 確認・終了ダイアログ
+           4. オーバーレイ ＆ 大きな「開始」ボタン
            ========================================== */
         #overlay {
             position: fixed;
             inset: 0;
-            z-index: 10;
+            z-index: 15;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -445,6 +589,35 @@
             font-weight: 700;
         }
 
+        /* 先手選択後の中央「開始」大ボタン */
+        #ready-start-wrapper {
+            position: fixed;
+            inset: 0;
+            z-index: 18;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        #btn-ready-start {
+            pointer-events: auto;
+            padding: 24px 72px;
+            font-size: clamp(2.2rem, 6vw, 3.8rem);
+            font-weight: 900;
+            letter-spacing: 0.2em;
+            color: #ffffff;
+            background: linear-gradient(145deg, #1f2937 0%, #111827 100%);
+            border: 4px solid #f3f4f6;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        #btn-ready-start:active {
+            transform: scale(0.95);
+        }
+
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -474,27 +647,42 @@
             margin-top: 20px;
         }
 
-        .btn-cancel, .btn-danger, .btn-reopen {
+        .btn-no, .btn-yes, .btn-reopen {
             flex: 1;
             padding: 12px;
             border-radius: 12px;
             font-weight: 700;
-            font-size: 1rem;
+            font-size: 1.05rem;
             border: none;
             color: #ffffff;
             cursor: pointer;
         }
-        .btn-cancel { background-color: #4b5563; }
-        .btn-danger { background-color: #dc2626; }
+        .btn-no { background-color: #4b5563; }
+        .btn-yes { background-color: #dc2626; }
         .btn-reopen { background-color: #374151; border: 1px solid #6b7280; margin-top: 16px; width: 100%; }
     </style>
 </head>
 <body>
 
+    <!-- 縦向きになったときだけ表示する横向き専用案内 -->
+    <div id="portrait-warning">
+        <div class="rotate-icon">📱↻</div>
+        <h2>横向きにしてお使いください</h2>
+        <p>この対局時計は横画面専用です。<br>スマートフォンを横向きに回転させてください。</p>
+    </div>
+
+    <!-- ==========================================
+         0. タイトル画面（「対局時計」＋「スタート」）
+         ========================================== -->
+    <div id="title-screen">
+        <h1 class="app-title">対局時計</h1>
+        <button id="btn-title-start" type="button" class="btn-title-start">スタート</button>
+    </div>
+
     <!-- ==========================================
          1. 対局設定画面（4要素自由組み合わせ・横長最適化）
          ========================================== -->
-    <div id="setup-screen">
+    <div id="setup-screen" class="hidden">
         <div class="setup-card">
             <div class="setup-header">
                 <h1 class="setup-title">将棋 対局時計 設定</h1>
@@ -580,15 +768,31 @@
                 ※持ち時間・考慮時間・秒読みのいずれか1つ以上を設定してください
             </div>
 
-            <!-- 画面下の「対局開始」ボタン -->
-            <button id="btn-start-setup" type="button" class="btn-primary-large">
-                対局開始（先手選択へ進む）
+            <button id="btn-to-confirm" type="button" class="btn-primary-large">
+                決定（設定内容の確認へ）
             </button>
         </div>
     </div>
 
     <!-- ==========================================
-         2. 対局時計メイン画面（左右2分割グレーデザイン）
+         2. 設定内容の確認画面
+         ========================================== -->
+    <div id="confirm-setup-screen" class="hidden">
+        <div class="confirm-setup-card">
+            <h2 class="confirm-setup-title">この設定でよろしいですか？</h2>
+            <div class="confirm-setup-summary">
+                <p id="confirm-rule-text" class="confirm-rule-text">持ち時間 30分</p>
+                <p id="confirm-voice-text" class="confirm-voice-text">音声：女性アナウンサー</p>
+            </div>
+            <div class="confirm-setup-actions">
+                <button id="btn-back-to-setup" type="button" class="btn-back-setup">戻る</button>
+                <button id="btn-ok-setup" type="button" class="btn-ok-setup">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         3. 対局時計メイン画面（左右2分割グレーデザイン）
          ========================================== -->
     <header class="top-bar">
         <span id="header-rule-badge" class="rule-badge">持ち時間 30分</span>
@@ -599,7 +803,6 @@
     </header>
 
     <main class="clock-main">
-        <!-- 左側プレイヤーパネル -->
         <section id="panel-left" role="button" tabindex="0" aria-label="左側の対局時計" class="player-panel panel-inactive">
             <div class="role-row">
                 <span id="role-left" class="role-badge">先手 ☗</span>
@@ -610,7 +813,6 @@
             <div id="status-left" class="status-row"><span>待機中</span></div>
         </section>
 
-        <!-- 右側プレイヤーパネル -->
         <section id="panel-right" role="button" tabindex="0" aria-label="右側の対局時計" class="player-panel panel-inactive">
             <div class="role-row">
                 <span id="role-right" class="role-badge">後手 ☖</span>
@@ -622,7 +824,7 @@
         </section>
     </main>
 
-    <!-- 先手選択・開始待機・一時停止・時間切れオーバーレイ -->
+    <!-- 先手選択・一時停止・時間切れオーバーレイ -->
     <div id="overlay" class="hidden">
         <div class="overlay-box animate-pulse-soft">
             <p id="overlay-title">先手の側をタッチしてください</p>
@@ -630,48 +832,76 @@
         </div>
     </div>
 
-    <!-- 確認ダイアログ（新規対局 / 終了 共通） -->
+    <!-- 先手選択後の大きな「開始」ボタン枠 -->
+    <div id="ready-start-wrapper" class="hidden">
+        <button id="btn-ready-start" type="button" class="animate-pulse-soft">開始</button>
+    </div>
+
+    <!-- 確認ダイアログ（いいえ / はい） -->
     <div id="confirm-modal" class="modal-backdrop hidden">
         <div class="confirm-box">
             <h2 id="confirm-title" style="margin:0 0 8px 0; font-size:1.3rem; font-weight:900;">確認</h2>
             <p id="confirm-desc" style="margin:0; font-size:0.9rem; color:#d1d5db; line-height:1.5;">操作を実行しますか？</p>
             <div class="confirm-actions">
-                <button id="btn-confirm-cancel" type="button" class="btn-cancel">キャンセル</button>
-                <button id="btn-confirm-ok" type="button" class="btn-danger">実行する</button>
+                <button id="btn-confirm-cancel" type="button" class="btn-no">いいえ</button>
+                <button id="btn-confirm-ok" type="button" class="btn-yes">はい</button>
             </div>
         </div>
     </div>
 
-    <!-- アプリ終了画面（ブラウザが自動閉じを制限した場合の案内） -->
-    <div id="exit-screen" class="modal-backdrop hidden" style="z-index: 50; background-color: #1f2226;">
+    <!-- アプリ終了画面 -->
+    <div id="exit-screen" class="modal-backdrop hidden" style="z-index: 70; background-color: #1f2226;">
         <div class="confirm-box">
             <h2 style="margin:0 0 10px 0; font-size:1.4rem; font-weight:900;">対局時計を終了しました</h2>
             <p style="margin:0; font-size:0.9rem; color:#d1d5db; line-height:1.6;">
                 ブラウザのタブを閉じるか、スマホのホームボタンで画面を閉じてください。
             </p>
-            <button id="btn-reopen-app" type="button" class="btn-reopen">設定画面へ戻る</button>
+            <button id="btn-reopen-app" type="button" class="btn-reopen">タイトル画面へ戻る</button>
         </div>
     </div>
 
     <script>
         (() => {
             const AUTO_RETURN_DELAY_MS = 5000;
+            const READY_LOCK_MS = 400; // 先手選択直後の誤タップ防止時間
 
             // ==========================================
-            // 全画面表示（フルスクリーン）制御
+            // 全画面表示 ＆ 横向きロック制御
             // ==========================================
+            function lockLandscape() {
+                try {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock('landscape').catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            function unlockOrientation() {
+                try {
+                    if (screen.orientation && screen.orientation.unlock) {
+                        screen.orientation.unlock();
+                    }
+                } catch (e) {}
+            }
+
             function requestAppFullscreen() {
                 const elem = document.documentElement;
                 if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                    if (elem.requestFullscreen) {
-                        elem.requestFullscreen().catch(() => {});
-                    } else if (elem.webkitRequestFullscreen) {
-                        elem.webkitRequestFullscreen();
+                    const req = elem.requestFullscreen ? elem.requestFullscreen()
+                              : elem.webkitRequestFullscreen ? elem.webkitRequestFullscreen()
+                              : null;
+                    if (req && req.then) {
+                        req.then(() => lockLandscape()).catch(() => {});
+                    } else {
+                        lockLandscape();
                     }
+                } else {
+                    lockLandscape();
                 }
             }
 
             function exitAppFullscreen() {
+                unlockOrientation();
                 if (document.fullscreenElement || document.webkitFullscreenElement) {
                     if (document.exitFullscreen) {
                         document.exitFullscreen().catch(() => {});
@@ -693,10 +923,10 @@
             // 4要素自由組み合わせ設定 ＆ 対局状態
             // ==========================================
             const config = {
-                mainMin: 30,                    // 60, 30, 20, 10, 3, 0
-                considerCount: 0,               // 10, 0
-                byoyomiSec: 0,                  // 60, 30, 0
-                incSec: 0,                      // 10, 5, 0
+                mainMin: 30,
+                considerCount: 0,
+                byoyomiSec: 0,
+                incSec: 0,
                 voiceProfile: 'female_announcer',
                 selectedVoiceURI: '',
                 senteSide: 'left'
@@ -706,51 +936,43 @@
                 return config.mainMin > 0 || config.considerCount > 0 || config.byoyomiSec > 0;
             }
 
-            /**
-             * 現在の設定から初期ステージと各時間を生成
-             * 優先順位: 持ち時間(MAIN) → 考慮時間(NHK_CONSIDER) → 秒読み(BYOYOMI)
-             */
+            function getVoiceLabelText() {
+                switch (config.voiceProfile) {
+                    case 'female_announcer': return '女性アナウンサー';
+                    case 'male_announcer':   return '男性アナウンサー';
+                    case 'device_auto':      return '標準合成音声（端末内蔵）';
+                    case 'none':             return 'なし（読み上げオフ）';
+                    default:                 return '';
+                }
+            }
+
             function createPlayerState() {
                 if (config.mainMin > 0) {
-                    return {
-                        stage: 'MAIN',
-                        mainMs: config.mainMin * 60 * 1000,
-                        subMs: 0,
-                        considerLeft: config.considerCount,
-                        moves: 0
-                    };
+                    return { stage: 'MAIN', mainMs: config.mainMin * 60 * 1000, subMs: 0, considerLeft: config.considerCount, moves: 0 };
                 }
                 if (config.considerCount > 0) {
-                    return {
-                        stage: 'NHK_CONSIDER',
-                        mainMs: 0,
-                        subMs: 60 * 1000,
-                        considerLeft: config.considerCount,
-                        moves: 0
-                    };
+                    return { stage: 'NHK_CONSIDER', mainMs: 0, subMs: 60 * 1000, considerLeft: config.considerCount, moves: 0 };
                 }
-                return {
-                    stage: 'BYOYOMI',
-                    mainMs: 0,
-                    subMs: config.byoyomiSec * 1000,
-                    considerLeft: 0,
-                    moves: 0
-                };
+                return { stage: 'BYOYOMI', mainMs: 0, subMs: config.byoyomiSec * 1000, considerLeft: 0, moves: 0 };
             }
 
             const state = {
-                phase: 'SETUP', // 'SETUP' | 'SELECT_SENTE' | 'READY' | 'PLAYING' | 'PAUSED' | 'TIMEOUT'
+                phase: 'TITLE', // 'TITLE' | 'SETUP' | 'CONFIRM_SETUP' | 'SELECT_SENTE' | 'READY' | 'PLAYING' | 'PAUSED' | 'TIMEOUT'
                 activeSide: null,
                 players: { left: null, right: null },
                 lastAnnouncedKey: { left: '', right: '' },
                 lastTickTime: null,
                 timerId: null,
                 autoReturnTimeoutId: null,
+                readyEnteredAt: 0,
                 wakeLock: null,
                 pendingAction: null
             };
 
             const els = {
+                titleScreen: document.getElementById('title-screen'),
+                btnTitleStart: document.getElementById('btn-title-start'),
+
                 setupScreen: document.getElementById('setup-screen'),
                 rulePreviewBadge: document.getElementById('rule-preview-badge'),
                 mainMinBtns: document.querySelectorAll('.main-min-btn'),
@@ -762,7 +984,13 @@
                 voiceDeviceSelect: document.getElementById('voice-device-select'),
                 btnTestVoice: document.getElementById('btn-test-voice'),
                 voiceProfBtns: document.querySelectorAll('.voice-prof-btn'),
-                btnStartSetup: document.getElementById('btn-start-setup'),
+                btnToConfirm: document.getElementById('btn-to-confirm'),
+
+                confirmSetupScreen: document.getElementById('confirm-setup-screen'),
+                confirmRuleText: document.getElementById('confirm-rule-text'),
+                confirmVoiceText: document.getElementById('confirm-voice-text'),
+                btnBackToSetup: document.getElementById('btn-back-to-setup'),
+                btnOkSetup: document.getElementById('btn-ok-setup'),
 
                 headerRuleBadge: document.getElementById('header-rule-badge'),
                 btnFullscreen: document.getElementById('btn-fullscreen'),
@@ -786,6 +1014,9 @@
                 overlay: document.getElementById('overlay'),
                 overlayTitle: document.getElementById('overlay-title'),
                 overlaySub: document.getElementById('overlay-sub'),
+
+                readyStartWrapper: document.getElementById('ready-start-wrapper'),
+                btnReadyStart: document.getElementById('btn-ready-start'),
 
                 confirmModal: document.getElementById('confirm-modal'),
                 confirmTitle: document.getElementById('confirm-title'),
@@ -834,8 +1065,7 @@
                     return false;
                 }
                 const gender = config.voiceProfile === 'female_announcer' ? 'female' : 'male';
-                const cacheKey = `${gender}/${key}`;
-                const cached = audioCache[cacheKey];
+                const cached = audioCache[`${gender}/${key}`];
                 if (!cached) return false;
 
                 try {
@@ -991,26 +1221,16 @@
             }
 
             // ==========================================
-            // ルール表示テキスト生成 ＆ 設定画面 UI 更新
+            // ルール表示テキスト生成 ＆ 画面遷移イベント
             // ==========================================
             function getRuleTitleText() {
                 const parts = [];
-                if (config.mainMin > 0) {
-                    parts.push(config.mainMin === 60 ? '1時間' : `${config.mainMin}分`);
-                }
-                if (config.incSec > 0) {
-                    parts.push(`+${config.incSec}秒加算`);
-                }
-                if (config.considerCount > 0) {
-                    parts.push(`考慮1分×${config.considerCount}回`);
-                }
-                if (config.byoyomiSec > 0) {
-                    parts.push(`秒読み${config.byoyomiSec === 60 ? '1分' : '30秒'}`);
-                }
+                if (config.mainMin > 0) parts.push(config.mainMin === 60 ? '1時間' : `${config.mainMin}分`);
+                if (config.incSec > 0) parts.push(`+${config.incSec}秒加算`);
+                if (config.considerCount > 0) parts.push(`考慮1分×${config.considerCount}回`);
+                if (config.byoyomiSec > 0) parts.push(`秒読み${config.byoyomiSec === 60 ? '1分' : '30秒'}`);
                 if (parts.length === 0) return '時間未設定';
-                if (parts.length === 1 && config.mainMin > 0) {
-                    return `${parts[0]}切れ負け`;
-                }
+                if (parts.length === 1 && config.mainMin > 0) return `${parts[0]}切れ負け`;
                 return parts.join(' ＋ ');
             }
 
@@ -1024,48 +1244,49 @@
                 els.btnTestVoice.disabled = config.voiceProfile === 'none';
 
                 const valid = isConfigValid();
-                els.btnStartSetup.disabled = !valid;
+                els.btnToConfirm.disabled = !valid;
                 els.setupErrorMsg.classList.toggle('hidden', valid);
                 els.rulePreviewBadge.textContent = getRuleTitleText();
             }
 
+            // 【ステップ0→1】タイトル画面「スタート」→ 全画面化＆音声ロック解除＆設定画面へ
+            els.btnTitleStart.addEventListener('click', () => {
+                requestAppFullscreen();
+                unlockAudioAndSpeech();
+                requestWakeLock();
+                playWoodClick('tap');
+                state.phase = 'SETUP';
+                els.titleScreen.classList.add('hidden');
+                els.setupScreen.classList.remove('hidden');
+                updateSetupUI();
+            });
+
+            // 設定画面ボタンイベント
             els.mainMinBtns.forEach(btn => btn.addEventListener('click', () => {
                 config.mainMin = Number(btn.dataset.val);
-                // 持ち時間が「なし」になった場合は自動加算も「なし」に連動
-                if (config.mainMin === 0 && config.incSec > 0) {
-                    config.incSec = 0;
-                }
+                if (config.mainMin === 0 && config.incSec > 0) config.incSec = 0;
                 updateSetupUI();
             }));
-
             els.considerBtns.forEach(btn => btn.addEventListener('click', () => {
                 config.considerCount = Number(btn.dataset.val);
                 updateSetupUI();
             }));
-
             els.byoyomiBtns.forEach(btn => btn.addEventListener('click', () => {
                 config.byoyomiSec = Number(btn.dataset.val);
                 updateSetupUI();
             }));
-
             els.incBtns.forEach(btn => btn.addEventListener('click', () => {
                 config.incSec = Number(btn.dataset.val);
-                // 自動加算を選んだのに持ち時間が「なし」の場合は、自動的に10分をセット
-                if (config.incSec > 0 && config.mainMin === 0) {
-                    config.mainMin = 10;
-                }
+                if (config.incSec > 0 && config.mainMin === 0) config.mainMin = 10;
                 updateSetupUI();
             }));
-
             els.voiceProfBtns.forEach(btn => btn.addEventListener('click', () => {
                 config.voiceProfile = btn.dataset.profile;
                 updateSetupUI();
             }));
-
             els.voiceDeviceSelect.addEventListener('change', () => {
                 config.selectedVoiceURI = els.voiceDeviceSelect.value;
             });
-
             els.btnTestVoice.addEventListener('click', () => {
                 if (config.voiceProfile === 'none') return;
                 unlockAudioAndSpeech();
@@ -1081,13 +1302,34 @@
                 speak('秒読みに入ります。10、9、8', false, null);
             });
 
-            // 画面下の「対局開始」ボタン → 全画面化して先手選択画面へ
-            els.btnStartSetup.addEventListener('click', () => {
+            // 【ステップ1→2】設定画面「決定（確認へ）」→ 確認画面へ
+            els.btnToConfirm.addEventListener('click', () => {
                 if (!isConfigValid()) return;
+                requestAppFullscreen();
+                playWoodClick('tap');
+                state.phase = 'CONFIRM_SETUP';
+                els.confirmRuleText.textContent = getRuleTitleText();
+                els.confirmVoiceText.textContent = `音声：${getVoiceLabelText()}`;
+                els.setupScreen.classList.add('hidden');
+                els.confirmSetupScreen.classList.remove('hidden');
+            });
+
+            // 【ステップ2→1】確認画面「戻る」→ 設定画面へ戻る
+            els.btnBackToSetup.addEventListener('click', () => {
+                playWoodClick('tap');
+                state.phase = 'SETUP';
+                els.confirmSetupScreen.classList.add('hidden');
+                els.setupScreen.classList.remove('hidden');
+                updateSetupUI();
+            });
+
+            // 【ステップ2→3】確認画面「OK」→ 先手選択画面へ進む
+            els.btnOkSetup.addEventListener('click', () => {
                 requestAppFullscreen();
                 unlockAudioAndSpeech();
                 requestWakeLock();
                 playWoodClick('tap');
+                els.confirmSetupScreen.classList.add('hidden');
                 enterSenteSelection();
             });
 
@@ -1112,7 +1354,6 @@
                 state.phase = 'SELECT_SENTE';
 
                 els.headerRuleBadge.textContent = getRuleTitleText();
-                els.setupScreen.classList.add('hidden');
                 render();
                 speak('先手の側をタッチしてください', false, 'select_sente');
             }
@@ -1127,9 +1368,31 @@
                 state.lastAnnouncedKey.right = '';
                 state.activeSide = config.senteSide;
                 state.phase = 'READY';
+                state.readyEnteredAt = Date.now(); // 誤タップ防止用
 
                 render();
             }
+
+            function startGameFromReady() {
+                if (state.phase !== 'READY') return;
+                if (Date.now() - state.readyEnteredAt < READY_LOCK_MS) return;
+
+                requestAppFullscreen();
+                unlockAudioAndSpeech();
+                requestWakeLock();
+                playWoodClick('start');
+                speak('対局開始', false, 'start');
+
+                state.activeSide = config.senteSide;
+                state.phase = 'PLAYING';
+                render();
+                startTimerLoop();
+            }
+
+            els.btnReadyStart.addEventListener('click', (e) => {
+                e.stopPropagation();
+                startGameFromReady();
+            });
 
             function formatTimeJapanese(ms) {
                 const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -1151,7 +1414,6 @@
                     els.roleRight.textContent = config.senteSide === 'right' ? '先手 ☗' : '後手 ☖';
                 }
 
-                // 開始前は手数バッジを隠す
                 els.movesLeft.classList.toggle('hidden', isPreStart);
                 els.movesRight.classList.toggle('hidden', isPreStart);
                 els.movesLeft.textContent = `${state.players.left.moves}手`;
@@ -1168,13 +1430,13 @@
 
             function renderSide(side, panelEl, subinfoEl, timeEl, statusEl, isPreStart) {
                 const p = state.players[side];
-                const isTurn = (state.phase === 'PLAYING' || state.phase === 'PAUSED') && state.activeSide === side;
+                // 先手選択後の待機状態（READY）では、先手に選ばれた側を白く（明るく）表示
+                const isHighlighted = (state.phase === 'READY' && config.senteSide === side) ||
+                                      ((state.phase === 'PLAYING' || state.phase === 'PAUSED') && state.activeSide === side);
 
                 panelEl.classList.remove('panel-active', 'panel-inactive');
-                panelEl.classList.add(isTurn ? 'panel-active' : 'panel-inactive');
+                panelEl.classList.add(isHighlighted ? 'panel-active' : 'panel-inactive');
 
-                // 開始前（「先手の側をタッチしてください」「画面のどこかをタッチすると対局開始」）は
-                // 案内カードと重ならないよう、後ろの分秒・サブ情報を非表示にする
                 if (isPreStart) {
                     subinfoEl.classList.add('invisible-keep-space');
                     timeEl.classList.add('invisible-keep-space');
@@ -1205,10 +1467,6 @@
 
                 timeEl.textContent = formatTimeJapanese(displayMs);
 
-                /**
-                 * 赤文字強調の判定：
-                 * 「指さないと時間切れ負けになる最終段階」の残り10秒以下のみ赤文字にする
-                 */
                 const remainSec = Math.ceil(displayMs / 1000);
                 const hasNextStage = (p.stage === 'MAIN' && (config.considerCount > 0 || config.byoyomiSec > 0)) ||
                                      (p.stage === 'NHK_CONSIDER' && config.byoyomiSec > 0);
@@ -1225,10 +1483,10 @@
                 } else if (state.phase === 'READY') {
                     const isSente = config.senteSide === side;
                     statusEl.innerHTML = isSente
-                        ? '<span style="text-decoration:underline;">先手 ☗（最初に指します）</span>'
+                        ? '<span style="font-weight:900;">先手 ☗（最初に指します）</span>'
                         : '<span style="opacity:0.7;">後手 ☖（待機）</span>';
                 } else if (state.phase === 'PLAYING') {
-                    statusEl.innerHTML = isTurn
+                    statusEl.innerHTML = isHighlighted
                         ? '<span class="status-turn">手番です（指したらタッチ）</span>'
                         : '<span style="opacity:0.65;">相手の手番です</span>';
                 } else if (state.phase === 'PAUSED') {
@@ -1243,24 +1501,26 @@
             function renderOverlay() {
                 if (state.phase === 'SELECT_SENTE') {
                     els.overlay.classList.remove('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                     els.overlayTitle.textContent = '先手の側をタッチしてください';
                     els.overlaySub.textContent = `${getRuleTitleText()} ／ 先手側の画面をタッチ`;
                 } else if (state.phase === 'READY') {
-                    els.overlay.classList.remove('hidden');
-                    const senteLabel = config.senteSide === 'left' ? '左側（先手 ☗）' : '右側（先手 ☗）';
-                    els.overlayTitle.textContent = '画面のどこかをタッチすると対局開始';
-                    els.overlaySub.textContent = `${senteLabel}からスタートします`;
+                    els.overlay.classList.add('hidden');
+                    els.readyStartWrapper.classList.remove('hidden');
                 } else if (state.phase === 'PAUSED') {
                     els.overlay.classList.remove('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                     els.overlayTitle.textContent = '一時停止中';
                     els.overlaySub.textContent = '上部の「再開」を押すと対局を再開します';
                 } else if (state.phase === 'TIMEOUT') {
                     els.overlay.classList.remove('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                     const loserText = state.activeSide === config.senteSide ? '先手' : '後手';
                     els.overlayTitle.textContent = `時間切れ（${loserText}の負け）`;
                     els.overlaySub.textContent = '5秒後に「先手選択」の画面に戻ります';
                 } else {
                     els.overlay.classList.add('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                 }
             }
 
@@ -1297,7 +1557,6 @@
 
                     if (currSec < prevSec) {
                         if (currSec === 0) {
-                            // 持ち時間終了 → 次の段階へ移行（なければ時間切れ）
                             if (config.considerCount > 0) {
                                 p.stage = 'NHK_CONSIDER';
                                 p.considerLeft = config.considerCount;
@@ -1316,7 +1575,6 @@
                         }
                     }
                 } else if (p.stage === 'NHK_CONSIDER') {
-                    // 考慮時間中：途中のカウントダウンは一切行わず、1分切れたら次の回数または秒読みへ移行
                     const prevSec = Math.ceil(p.subMs / 1000);
                     p.subMs = Math.max(0, p.subMs - deltaMs);
                     const currSec = Math.ceil(p.subMs / 1000);
@@ -1353,11 +1611,6 @@
                 render();
             }
 
-            /**
-             * 持ち時間中の読み上げ：
-             * - 30分超は10分ごと、30分以下は5分ごと、残り1分を案内
-             * - 最後の10秒秒読みは「考慮時間も秒読みもなし（切れたら即負け）」のときのみ実行
-             */
             function announceMainCountdown(side, sec) {
                 const key = `MAIN_${sec}`;
                 if (state.lastAnnouncedKey[side] === key) return;
@@ -1374,19 +1627,12 @@
                 } else if (sec === 60) {
                     speak('残り1分です', false, '1min');
                 } else if (isFatalMain) {
-                    if (sec === 30) {
-                        speak('30秒', false, '30');
-                    } else if (sec === 10) {
-                        speak('10秒', false, '10');
-                    } else if (sec <= 9 && sec >= 1) {
-                        speak(String(sec), true, String(sec));
-                    }
+                    if (sec === 30) speak('30秒', false, '30');
+                    else if (sec === 10) speak('10秒', false, '10');
+                    else if (sec <= 9 && sec >= 1) speak(String(sec), true, String(sec));
                 }
             }
 
-            /**
-             * 秒読み中の読み上げ（最終段階）
-             */
             function announceByoyomiCountdown(side, sec) {
                 const key = `BYO_${sec}`;
                 if (state.lastAnnouncedKey[side] === key) return;
@@ -1437,20 +1683,6 @@
                     playWoodClick('tap');
                     config.senteSide = side;
                     enterReadyState();
-                    return;
-                }
-
-                if (state.phase === 'READY') {
-                    requestAppFullscreen();
-                    unlockAudioAndSpeech();
-                    requestWakeLock();
-                    playWoodClick('start');
-                    speak('対局開始', false, 'start');
-
-                    state.activeSide = config.senteSide;
-                    state.phase = 'PLAYING';
-                    render();
-                    startTimerLoop();
                     return;
                 }
 
@@ -1537,17 +1769,15 @@
                 els.confirmModal.classList.remove('hidden');
             }
 
-            // 「新規対局」ボタン → 前回の設定を保持したまま設定画面へ戻る
             els.btnNewGame.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openConfirmDialog(
-                    '新規対局（設定画面）へ戻りますか？',
+                    '新規対局へ戻りますか？',
                     '現在の対局を終了し、前回の設定が選ばれた状態で設定画面へ戻ります。',
                     'NEW_GAME'
                 );
             });
 
-            // 「終了」ボタン → ソフト終了確認
             els.btnExitApp.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openConfirmDialog(
@@ -1577,26 +1807,26 @@
                     state.phase = 'SETUP';
                     state.activeSide = null;
                     els.overlay.classList.add('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                     els.setupScreen.classList.remove('hidden');
                     updateSetupUI();
                 } else if (action === 'EXIT_APP') {
-                    state.phase = 'SETUP';
+                    state.phase = 'TITLE';
                     state.activeSide = null;
                     exitAppFullscreen();
                     els.overlay.classList.add('hidden');
+                    els.readyStartWrapper.classList.add('hidden');
                     els.exitScreen.classList.remove('hidden');
                     try { window.close(); } catch (err) {}
                 }
             });
 
-            // 終了画面から「設定画面へ戻る」を押した場合
             els.btnReopenApp.addEventListener('click', () => {
                 els.exitScreen.classList.add('hidden');
-                els.setupScreen.classList.remove('hidden');
-                updateSetupUI();
+                els.titleScreen.classList.remove('hidden');
+                state.phase = 'TITLE';
             });
 
-            // 初期表示の反映
             updateSetupUI();
         })();
     </script>
